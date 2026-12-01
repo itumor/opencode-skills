@@ -76,3 +76,21 @@ iam_users = {
 - Stale branch trap: this repo moves fast. A branch cut before a sibling merge plans DESTROYS of the sibling's resources (saw `24 to destroy`) while the pipeline is green. Before any apply: `has_conflicts`, head contains `origin/main`, plan shows 0 destroy. Fix by merging main into the branch (no force-push), redo the change in the current structure.
 - One MR holds the Atlantis lock on `lower/dev/services`; a second MR's plan fails "locked by pull !N" and the pipeline goes red through the `atlantis/plan` commit status, not through a job.
 - After apply (user's steps): access key -> Vault `rnd/cicd/3.0/genai-development/iam/<user>`, record rotation date, post profile ARN in the ticket. SSO permission set for local testing is not in this repo.
+
+## Cross-account role instead of a service user (2026-11-25, GENESIS-447327, terraform !13)
+
+Caller runs in another AWS account (EKS pod with IRSA): use a role, not an IAM user (Markuss: "no 90 day rotation").
+- `lower/dev/services/terraform.tfvars`: one `iam_roles` entry = `trusted_role_arns` (exact caller role ARN, no wildcard; validation regex `^arn:aws:iam::[0-9]{12}:role/[^*?]+$`) + `bedrock_models` (same shape as `iam_users`). Code in `iam_roles_custom.tf` (raw `aws_iam_role` with `# eis-raw-ok`), `bedrock.tf` feeds `merge(var.iam_users, var.iam_roles)` into `model_access`. A key may not exist in both maps.
+- Result: role `aws0aidevdev-<key>-Role`, policy `<prefix>-<key>-bedrock-Policy`, one application inference profile per model.
+- Caller account: add `sts:AssumeRole` on that role ARN to the caller's IRSA policy. Atlantis autoplans only `*.tf`/`*.tfvars`: a policy `*.json` change shows `0/0 projects`, comment `atlantis plan -p <proj>`; on pto-reference always `-- -target=...` with escaped quotes (`[\"01\"]`), full plan carries a node roll.
+- Plan noise: every existing identity's policy shows in-place `(known after apply)`; applies as `0 changed`.
+- Test from the caller pod: boto3 `assume_role` -> `bedrock-runtime.converse(modelId=<profile ARN>)`, plus a negative check with the other role/profile.
+- Marketplace `AccessDeniedException` right after first model use = account subscription propagation (~20-25 min), not IAM.
+
+## After apply: access key, SSO, close-out (added 2026-11-30, from COEXT-112035)
+1. **Read back live** (profile `EIS-GenAi-Development`, read-only): `iam get-user`, `iam list-attached-user-policies`, `bedrock get-inference-profile --inference-profile-identifier <id>` (expect `ACTIVE`; take the ARN from here, not from the apply log).
+2. **Access key -> Vault: the user runs it**, never me: `bash ~/.claude/scripts/iam-key-to-vault.sh --user <svc-user> --profile EIS-GenAi-Development` (dry run), then the same with `--apply`. Writes `secret2/rnd/cicd/3.0/genai-development/iam/<svc-user>` with fields `access_key`, `secret_key` (team convention), prints key id + rotate-by date (+90 d). Refuses if a key or the Vault path exists; removes the new key again if the Vault write fails. Vault login here = `vault login -method=ldap username=<ad-user>` or a UI token at the hidden prompt, not OIDC. `vault login` prints the token: say so BEFORE the command. Custom metadata write is denied for the user, so the rotation date goes into the Jira comment.
+3. **Check** key id in AWS = `access_key` in Vault with an in-shell compare (the harness redacts key ids in output).
+4. **SSO for local testing** is not Terraform. One AD group per team (`aws_pnt_<team>@exigengroup.com`) mapped by Aurimas to permission set `EISBedrockModelsProfiles` on the account; members added by an EISHELP Access Request. Who has access, without Identity Center admin: memory `genai_sso_access_check_without_idc_admin.md`.
+5. **Jira comment** (user posts): profile name + ARN, service user, Vault path + field names, key date + rotate-by date, open items, ask for one test call.
+6. After a squash merge the local feature branch is "not fully merged" for git forever; prove `git diff <branch> origin/main` is empty, then the user force-removes it (guard R8 stops me).
