@@ -12,12 +12,12 @@ Reference run: COINT-21712, drafts 932185107/109/066/067, account-vending `v3.0.
 2. **Export the tag, never the checkout.** `git -C <repo> fetch --tags`, then `git archive <tag> | tar -x -C <scratch>/<name>`. The local checkout is often dirty or on another branch.
 3. **Fact-check before writing.** One read-only agent per page (parallel): every claim in the page vs the export, with `file:line`. Ask for three lists: wrong, in code but missing, in the old text and still valid. Also ask what in the old text is wrong so it is not copied. Spot-check the surprising findings yourself (2-3 greps).
 4. **Rewrite with a generator**, not by hand-editing storage XML: a small Python file with a mini-markup (backticks -> `<code>`, `**bold**`, `[[key|text]]` page link, `{{Colour:TITLE}}` status) and helpers for table / code / info / tip / note / warning / expand. Every later fix is then a one-line edit + rebuild.
-5. **Publish** with `~/.claude/scripts/confluence-section-publish.py publish <id> --snapshot <dir>/<id>.json --new-head <file> --marker '<h1>Manual way' [--attach x.png]` (refuses when the page changed since the snapshot; asserts the kept part is identical; parses the XML first; uploads attachments). Then `verify` (exit 1 on a changed kept part, render error or link to a missing page). `fetch` + `verify` are live-proven (2026-11-25, page 932185107); the `publish` path of this file is selftest-only so far: first real use, check the version line. Plain splice with no attachments on a "Manual way" draft: `wiki-draft-swap-auto.sh <id> <version> <file>` also works.
+5. **Publish** with `~/.claude/scripts/confluence-section-publish.py publish <id> --snapshot <dir>/<id>.json --new-head <file> --marker '<h1>Manual way' [--attach x.png]` (refuses when the page changed since the snapshot; asserts the kept part is identical; parses the XML first; uploads attachments). Then `verify` (exit 1 on a changed kept part, render error or link to a missing page). `fetch`, `publish` and `verify` are all live-proven (publish: 12 real publishes on 2026-12-01, pages 932185107/109/066/067). Publish needs a snapshot of the CURRENT live version (re-fetch into a new folder before every pass); verify against the ORIGINAL backup so the kept part is compared to the true baseline. Moving a section between two pages: one small build script with `assert count==1` per anchor (model `docs/COINT-21710/work-leftovers/build.py`). Browser render check after publish: `render-check.js` in this folder (TOC = h2, expands collapsed, macro errors, unresolved links, `A<n>.` headings), run from the MAIN session in one `browser_batch`, see memory `chrome-tab-group-lost-in-haiku-subagent`. Plain splice with no attachments on a "Manual way" draft: `wiki-draft-swap-auto.sh <id> <version> <file>` also works.
 6. **Look at every page in a browser**, not only `body.view`. Image at `ac:width="820"` fits the content column; 1000 overflows.
 7. **Diagrams:** skill `lucid-aws-architecture-diagram`. Export each page PNG, attach, link the Lucid document under the image as the editable source.
 
 ## Page pattern that worked
-- Numbered headings `A1. ...` + `toc` macro with `include` = `^A[0-9].*` so the kept (old) section stays out of the TOC.
+- `toc` macro with `include` = explicit list `^(Title one|Title two)$` so the kept (old) section stays out of the TOC. Do NOT number headings `A1. ...` (reviewer 2026-12-01: "what does the A stand for?"). A new h2 with the same title as an old manual h2 (`Prerequisites`) shows twice in the TOC: make it unique (`Prerequisites (all steps)`). Action sections: `Step N: Run it`, N = the page's step.
 - Top: one-row navigation table across the pages with a `status` lozenge on the current one; "At a glance" side-header table.
 - Tables for questions, results, errors ("You see" / "Do"); `expand` for reference detail; `code` macro with a title for command groups; `warning` for anything that deletes or costs money.
 - Neutral example customer, never a real one.
@@ -40,8 +40,49 @@ Check these before the first publish; they cost 9 review rounds on the reference
 - Blast Radius holds `rm -f <glob>` in the scratchpad: write to a new folder instead of clearing one.
 - The scratchpad is cleared between sessions: generator, backups and evidence are gone. Copy what must survive into `~/.claude/scripts` or the ticket's docs folder before the session ends.
 
+## Applying a reviewer's comments to published drafts (COINT-21710, 2026-12-01)
+Reference: Miks's 31-item review, 4 pages, 4 passes. Memory `coint21710_miks_review_applied_2026_12_01`, `feedback_doc_must_match_tool_not_reviewer_wish`. Working files: `~/gitwork/iac/docs/COINT-21710/` (`work/BRIEF*.md`, `work/prep.py`, `audit-v23/COVERAGE.md`).
+
+1. **Backup to a durable folder**, not the scratchpad: `fetch <id> --out ~/gitwork/iac/docs/<KEY>/wiki-backup-<date>/`. Say the versions.
+2. **Split the comment into atomic items** C1..Cn with the exact quote and target page, general ones too ("too much information", "applies to all pages"). Classify each BEFORE editing: page edit / tool change / needs a person. Tell the user which cannot be closed by a page edit; "100%" may not be reachable.
+3. **Local head files.** Split each body at the marker into `<id>.head.orig.xml` + editable `<id>.head.xml`; a small checker (`prep.py check <id>`: well-formed via the publish tool's `well_formed`, headings, TOC regex vs h2 and vs manual headings, ssh hits, leftover numbering).
+4. **One brief file per pass, one Haiku worker per page**, parallel. Brief = exact old -> new strings or exact section names, "assert match count, never rewrite from memory", "save every removed section to `removed/`", "skip and report raw XML if not found". Remove = h2 to next h2. Collapse = wrap the body in `expand`, title `Show: <section>`, never nest. Page text never on a Bash command line (guard R3).
+5. **Review the stripped-text diff yourself** (before/after per pass), publish, verify.
+6. **Independent audit in a fresh session** after publishing: comment text from Jira + live pages, verdict per item COVERED / PARTLY / NOT COVERED / DEFERRED / UNCLEAR with evidence, a "to fix" list, side checks (kept part, TOC, dangling pointers, lost requirements, contradictions with the tool at the tag). Do not let it read your brief until the end. Start it in the user's turn (memory `start_session_refused_on_agent_started_turn`). Expect 2-3 rounds.
+
+What the audits found that the first pass missed:
+- Pointers to removed sections in OTHER sections and on other pages ("the Clean up scripts of Step 1").
+- A requirement that lived only in a removed section (Jira cost approval in "Before you start").
+- Facts that travel with a moved section and are wrong or odd in the new place (SSH key row, a self-link).
+- "Agreed X instead of Y" comments apply to every page, not only the anchor the reviewer linked.
+- Rewording a procedure to the reviewer's wish while the tool does something else (`./vend` starts `rollout.py` itself): check new claims with `git show <tag>:<file>`, and the same story in intro / At a glance / What comes next.
+- Other sessions may publish the same pages (a child session the user talks to): re-fetch before each pass, announce publishes by cross-session message.
+
+Hand-back per pass: versions before -> after, table comment -> status, what still needs a tool change or a person, rollback = page history + backup folder.
+
 ## Council on a docs task
 Skill `council-review-evidence-pack`. Extra for docs: pack = verdict table + checks + fact-check table + the new sections read back from the live page + copies of every code file the text cites. 20 files or fewer, each under 250 lines, no images (text description of diagrams instead). Bigger packs returned "INVALID: no JSON object". Reviewers cannot run anything: scores stall around 8-9 while "not run live" stays true; say so to the user early instead of spending rounds.
+
+## Audit: is a reviewer's comment covered 100%? (COINT-21710, 2026-12-01)
+Read-only, independent of the session that made the edits.
+1. Comment verbatim from Jira (`GET issue/<KEY>?fields=comment`, the `/comment` path trips guard R12). Split into atomic items with exact quotes; re-check the split sentence by sentence (a question inside a long bullet was missed twice). List newer comments.
+2. Fetch live pages fresh into a new folder; record versions. Scope = text before the kept-part marker.
+3. One script renders storage XML to text with markers (h2/h3, expand open/close, macro names) and prints per page, before vs live: chars, chars outside expand, h2 list, expand count, hits for forbidden strings, TOC `include` regex vs headings. Model: `docs/COINT-21710/audit-v23/extract.py`.
+4. Verdict rules: remove = heading and content absent; collapse = inside `expand`; move to top = heading order; "too much text" = chars and open chars vs before, and vs a page the reviewer did not complain about.
+5. After any section is rewritten to a new story (here: tool-driven -> plain Atlantis comments), search every OTHER section and sibling page for the old story: page intro, At a glance, How it works, What comes next, Overview table. Found 15 leftovers. Then check the new text against the tool at the release tag (`git show <tag>:<file>`, never the checkout): a word like "Optional" was false because the wrapper starts the tool unasked.
+6. A comment the tool makes untrue (SSH clone) is PARTLY until tool release + page publish; give two verdict lines (live today / after release). When a staged page describes unreleased behaviour, the "matches release vX" line must change in the same publish.
+7. `confluence-section-publish.py verify` for the kept part. Browser check: most important page first; else write "not seen in a browser".
+Opinion comments: COVERED only with a measured cut plus the list of what a sceptic still objects to; a decision that needs a named person is DEFERRED.
+
+## Reviewer comment coverage audit ("did we cover 100% of the review?")
+Proven on COINT-21710 (2026-12-01, 30 comments, 20 -> 26 covered over two fix passes). Read-only, separate from the session that edits.
+1. Comment verbatim from Jira to a file (`/issue/<KEY>?fields=comment` + `jq`; a `/comment/<id>` URL trips guard R12). Split it yourself into atomic rows C1..Cn: one per bullet or sentence that asks or doubts something, general ones too ("too much information", "goes for all pages", "needs X's opinion"). Keep quote + target page. A bullet often holds two asks (rename + "what is this paragraph for").
+2. Fetch live into a NEW folder. One Haiku worker writes an evidence script: text render per page with headings and `[[EXPAND]]` marks (`<id>.live.txt`, `<id>.before.txt`), sizes, heading order with expand membership, regex hits, TOC `include` test against automated AND kept-part h2, links, tail sha256, `verify` output. I read the `.live.txt` files myself; Haiku does not judge.
+3. Verdict rules: remove = heading and content absent; collapse = inside `expand`; move to top = heading position; "https not ssh" = grep `ssh://`, `git@`, `SSH` on ALL pages; numbering = no `^A[0-9]+\.` heading and no leftover pointer; "too much" = chars/words/h2 before vs after, PARTLY unless clearly met; a doubt with an unchanged section body (same hash) = NOT COVERED; "needs someone's opinion" = DEFERRED with the name.
+4. Side checks that found real defects: pointers to a removed section (search the removed section's nouns, with space and hyphen variants: "Clean up", "clean-up", "cleanup"); TOC regex also matching a same-named h2 in the kept part (duplicate TOC entry: rename the new h2); a requirement that lived only in a removed section (cost approval); a doc claim the tool contradicts (read the tool at the release tag, the local clone may be old); headings renamed literally ("Step 1: Run it" on the Step 2 page).
+5. Open the editing session's brief last, only to list what it missed or read narrower.
+6. Output: line 1 `covered X of N, partly P, not covered M, deferred D`, table, to-fix with page + section + change, needs-a-person with who decides. "100%" may be out of reach by doc edits: say which rows wait on whom and put the questions in an unposted reply draft.
+7. Before fixing anything yourself after the audit, see memory `feedback_shared_wiki_single_writer_fetch_before_publish.md`.
 
 ## Hand-back
 Page links + versions before/after, what is proven (kept part identical, render, gitleaks on the bodies), what was not run live, tool-side risks found (for the tool owner), rollback = page history versions.

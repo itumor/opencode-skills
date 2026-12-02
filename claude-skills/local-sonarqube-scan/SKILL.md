@@ -41,7 +41,7 @@ Images already on this Mac: `sonarqube:26.9.0.129388-community`, `sonarsource/so
    rc file `[run] relative_files = True`, `include = <sources>`, `data_file = <scratch>/.coverage`;
    `coverage run --rcfile=... -a tests/<each>.py`; `coverage xml -o <scratch>/cov/coverage.xml`; mount `/cov`.
 7. Fix, rerun tests, rescan until `issues=0`, `hotspots=0`, gate `OK`. Then tell the user the container is still up:
-   `docker rm -f sonar-local-<x>` is theirs to run.
+   `docker rm -f -v sonar-local-<x>` is theirs to run. Keep the `-v`: the image declares four anonymous volumes (data, logs, extensions, temp), and without it every run leaves about 740 MB behind (54 such volumes = 5.9 GB found on 2026-12-01).
 
 ## Python rules that fired (and the fix that cleared them)
 
