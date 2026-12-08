@@ -82,3 +82,24 @@ Pattern script: `~/.claude/scripts/nexus-e2e.sh` (`check|setup|artifacts|docker|
 
 ## Follow-ups template (put in evidence pack)
 JDBC `verify-full`; CMK for secrets; eis-rds ephemeral master input; ServiceMonitor/alerts (metrics user if endpoint auth-gated); non-HTTP port exposure (NLB/Istio TCP); backup/restore drill (RDS snapshot + S3 consistency); edition usage measurement on the EC2 instances; components/ promotion (MR2) only after a go decision.
+
+## Hardening closure audit (12-07, GENESIS-453751)
+Read-only, no exec, no port-forward. Context `pref-dev`, profile `PTO-Reference`, region us-west-2 (kubeconfig exec uses the same profile: expired SSO kills kubectl too). Prometheus through the apiserver proxy:
+`kubectl --context pref-dev get --raw "/api/v1/namespaces/monitoring/services/observascope-oss-kube-prom-prometheus:9090/proxy/api/v1/query?query=<urlencoded>"` (Alertmanager: `alertmanager-operated:9093/proxy/api/v2/alerts`).
+
+| Criterion | Proof (read-only) |
+|---|---|
+| Scraped | `up{namespace="<ns>"}` = 1; `count({namespace="<ns>"}) by (__name__)` > 0; `/api/v1/rules?type=alert` group health ok |
+| Alert fired in test | `count_over_time(ALERTS{alertname=~"<App>.*",alertstate="firing"}[7d])`. Only `pending` samples = never fired. Scrape-down test also leaves a gap: `count_over_time((up{namespace="<ns>"}==0)[24h:1m])`. Sanity: `count by (alertname)(ALERTS)` must return other alerts, else the zero is a query artefact |
+| JDBC verify-full | `kubectl get sts -o yaml \| grep sslmode` + pod restartCount/startTime + `logs --since=168h \| grep -c "PKIX\|SSLHandshake"` |
+| Traffic from host X (docker pull) | Istio ingress gateway access log is JSON: `kubectl -n istio-system logs <gw pod> --since=24h \| grep -c <hostname>` on EVERY gateway pod, then count `x_forwarded_for` = host IP. Plus app upload/download metrics `increase(...[24h])` and `aws s3api list-objects-v2 --query 'Contents[?LastModified>=\`<date>\`]'` on the blob bucket |
+| Backups ran | `aws backup list-backup-jobs --by-resource-arn <rds arn> --by-created-after <date>` (State COMPLETED); `kubectl get backups.velero.io -A` + `.status` (phase, itemsBackedUp, csiVolumeSnapshotsCompleted); `get-bucket-versioning` + lifecycle |
+| CMK | `aws secretsmanager list-secrets --filters Key=all,Values=<app>` (`Key=name` is prefix-match and misses `<rds>/master`) -> KmsKeyId; `kms describe-key` KeyManager CUSTOMER + rotation status |
+
+Cannot be proven read-only (user step or waiver): firing an alert on purpose, a pull/push from a build host (SSM session), a restore drill, anything in Nexus `request.log` (file-only; the pod has no istio sidecar, container stdout has no request lines). Network path to an internal ALB can be shown open on paper (ALB SG + prefix list entries, both VPC route tables, TGW attachments, private zone VPC association + wildcard record) but say "no packet sent" and "TGW route table not read".
+
+Rules learned:
+- "User says done" is not evidence: re-run the table; report 0 as 0 with the command that gave it.
+- A secret named after the app is not automatically the app's: list ExternalSecret consumers across the cluster before counting it against the CMK criterion or proposing delete (memory `feedback-secret-unused-claim-needs-consumer-grep`).
+- Verdict: CLOSE only if every acceptance criterion is proven or the user states the waiver. Hand over TWO Jira drafts: "not closable yet, left = ..." and a close-out with a `*Waived (<user>)*` list (criterion, why acceptable, where it moves, doc section with the steps). The second is used only after the user states the waivers; mark any wording that is your proposal.
+- Docs-only evidence MR in argocd: no MR pipeline by design, PR-Agent still reviews; it reads ticket criteria and flags every unproven one, so write "not done" rows explicitly. Check MR state right before `glab mr update` (user may have merged meanwhile).

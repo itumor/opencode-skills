@@ -1,6 +1,6 @@
 ---
 name: atlantis-workflow
-description: Generic Terraform pull-request automation with Atlantis — atlantis.yaml project config, plan/apply comment workflow, locking, custom workflows, policy checks (Conftest/OPA), server-side repo config, and webhook setup. Use whenever the user mentions Atlantis, "atlantis plan"/"atlantis apply" PR comments, a Terraform PR stuck on a lock, custom Atlantis workflows, or is setting up Atlantis for a new repo — even if they just say "our Terraform PRs don't auto-plan" or "how do I add a custom workflow step." Not specific to any one company's Atlantis deployment; for an EIS/OneSuite-specific Atlantis instance, prefer the repo's own atlantis-* skills first.
+description: Generic Terraform pull-request automation with Atlantis — atlantis.yaml project config, plan/apply comment workflow, locking, custom workflows, policy checks (Conftest/OPA), server-side repo config, and webhook setup. Use whenever the user mentions Atlantis, "atlantis plan"/"atlantis apply" PR comments, a Terraform PR stuck on a lock, custom Atlantis workflows, or is setting up Atlantis for a new repo — even if they just say "our Terraform PRs don't auto-plan" or "how do I add a custom workflow step." Also use for "plan shows changes my MR did not make" or "targeted apply" (`-target`). Not specific to any one company's Atlantis deployment; for an EIS/OneSuite-specific Atlantis instance, prefer the repo's own atlantis-* skills first.
 ---
 
 # Atlantis workflow
@@ -72,3 +72,14 @@ Atlantis can run OPA/Conftest policies against the plan JSON before allowing app
 - **Plan doesn't trigger**: check `autoplan.when_modified` glob coverage, and confirm the PR's base branch matches what the repo config expects.
 - **Apply button greyed out / apply_requirements not met**: PR needs an approval and/or must be mergeable (no failing required checks) — Atlantis enforces exactly what `apply_requirements` lists.
 - **Two projects plan the same dir twice**: usually two `atlantis.yaml` entries with overlapping `when_modified` patterns, or both autoplan and an explicit project match.
+
+## Targeted plan/apply when the plan carries drift (2026-12-07)
+
+Use when the autoplan shows changes your MR did not make (environment drift, or a merged MR not yet applied).
+
+1. Read the autoplan. Tag every resource MR-caused or environment-carried (agent `tf-plan-auditor`). Extra changes mean merged-but-unapplied or drift: never apply them under your MR.
+2. Targeted plan, as one comment (syntax from a live MR, pto-reference !79): `atlantis plan -p lower-dev-services -- -target=aws_secretsmanager_secret_version.sonarqube_db`. Atlantis prints `Warnings: - Resource targeting is in effect`.
+3. Expected result: only the MR's resources, e.g. `Plan: 1 to add, 0 to change, 0 to destroy.` Anything else = stop, do not apply.
+4. Apply: `atlantis apply -p lower-dev-services`, no `-target` in the comment. On !79 the apply reused the saved targeted plan (`Apply complete! Resources: 1 added`, no targeting warning). Apply only after the MR is Approved on the current head sha, with the `Approval:`/`Cost:`/`Disruption:` lines the repo requires (EIS iac: see the repo CLAUDE.md). A new push or new plan means re-plan first. Claude never posts the apply comment.
+5. Post-apply proof is a live read-only check of the resource, e.g. `aws secretsmanager list-secret-version-ids` shows a new AWSCURRENT version with CreatedDate = apply time. "Apply complete!" alone is not proof.
+6. Hand-back: list the carried drift as a follow-up with no owner. Example: pto-reference `lower-dev-services` on 2026-12-07 had 4 EKS node groups 1.67.0 -> 1.70.0, 5 addon changes (one major), and 1 SG rule create. Autoplan read `2 to add, 9 to change, 0 to destroy`; only 1 add was MR-caused (GENESIS-453893 !79).

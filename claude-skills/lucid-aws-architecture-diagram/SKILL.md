@@ -136,3 +136,11 @@ Use when the ask is "add a page / option to this Lucid doc" or "update the compa
 - AWS classes (rendered): STS `ResAWSIdentityAccessManagementAWSSTSAWS2024`, IAM role `ResAWSIdentityAccessManagementRoleAWS2024`, IAM `ArchAWSIdentityandAccessManagementAWS2024`, S3 bucket `ResAmazonSimpleStorageServiceGeneralpurposebucketAWS2024`, SQS `ArchAmazonSimpleQueueServiceAWS2024`, EKS Anywhere `ArchAmazonEKSAnywhereAWS2024`, Direct Connect `ArchAWSDirectConnectAWS2024`, VPC endpoint `ResAmazonVPCEndpointsAWS2024`. No shape for IAM OIDC provider, AWS account or on-prem data centre: IAM icon + caption, plain containers. `text: " "` on a namedShape at import removed the default label.
 - Icons: dashboard-icons `hashicorp-vault.png` is now 404, use `.../png/vault.png`; kube-apiserver `https://raw.githubusercontent.com/kubernetes/community/master/icons/png/control_plane_components/labeled/api-128.png`; `deploy-128.png` / `secret-128.png` in the `resources/labeled` path (all 200 image/png).
 - Haiku retyped the spec for `validate` and truncated it: tell the builder to pass the file content verbatim, or skip validate and rely on the create preflight.
+
+### Big spec (10 pages, ~100 KB) lesson, 2026-12-03, doc a29b2286
+
+- Generator writes spec as ONE line. Read tool cannot page it (25k token cap). Builder reads it with `cut -c1-20000 spec.json`, `cut -c20001-40000 ...` via Bash, then one create call.
+- Use a FRESH Haiku agent for the create. An agent that already read briefs has no room left to re-emit 99 KB.
+- 99 KB / 10 pages in one `lucid_create_diagram_from_specification` call works. No split needed.
+- Lucid MCP cannot delete or add pages to an existing doc from a spec: rebuild as new doc, rename old "OLD DRAFT (delete)".
+- 10-page generator example: `gen_irsa_onprem_deck_v2_example.py` (`--new-only` flag emits only added pages).
