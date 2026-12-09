@@ -33,7 +33,13 @@ A 1-2 call check, a one-line edit, reading one file to decide, summarizing resul
 - Never hand Haiku real secrets or ask it to read token caches (auto-mode classifier refuses).
 - Fetch before mapping a repo (`feedback-fetch-before-mapping-repo`).
 - Prior art: `feedback-haiku-fanout-orchestrate-review`, skill `eis-ui-same-origin-behind-cognito-alb` (brief templates), `pick-model` (use only for non-Fable sessions).
+- Explore agents (and other read-only types) cannot Write: brief "return the full markdown as your final message", or use `general-purpose` when a file is needed. Haiku also drops temp files in `/tmp`: brief "scratchpad only" (12-04).
+- Web-research Haiku silently skips list items: ask for one row per item with "NOT FOUND after <query>" vs "NOT SEARCHED" (12-04, skill `iac-tool-adoption-eval`).
 - Hook gotchas (11-25): payload has no `model`; first turn is unknown, so the rule is injected conditionally and PreToolUse retries the transcript ~1s. Debug log `/tmp/fable-manager-debug.log` appears only on unknown model. Real-session retest: first message = no-tool question quoting the rule, first tool call = Agent without `model` (expect deny). A Sonnet session cannot start a Fable session; the user does.
+- Worker says "chart external, cannot verify" or marks a name ASSUMED: not final. Brief a Haiku to `helm template <release> <chart> --repo <public url> --version <pin>` with the module's release name, grep the render. Public repo, no login. (12-07, COINT-21580: render settled `argocd-cm` + admin password question in 85 s)
+- "Prove the test can fail" briefs: mutations on `cp -R` copies in the scratchpad, never in the worktree (worker's restore = `git checkout --`, guard refuses it, breakage stays). Ask for exit code + first `ERROR:` line per case.
+- Adopting a worker worktree: `diff <(git -C <wt> diff) <saved.diff>` first. Differ = do not commit there; `git apply <saved.diff>` on the real branch worktree.
+- Never brief `git merge` (R9 denies it, also in a detached worktree). Two branches merge clean? Main loop: `git merge-tree --write-tree origin/A origin/B`; worker tests `git archive <tree> | tar -x` in a plain dir.
 
 ## One sub-session per ticket (2026-12-07, 4 GENESIS tickets in one day)
 Use when the user says "sub-session for every task, each with sub-agents". Each session is itself a manager with Haiku workers.
@@ -54,4 +60,21 @@ Use when the user says "sub-session for every task, each with sub-agents". Each 
 6. **Final sheet** per ticket: closable now / exact missing criterion / paste-ready Jira text (skill `eramadan-voice`, one fenced block per ticket).
 7. **Wrap-up**: each session saves its own memory files + ONE named skill; only this session edits `MEMORY.md`.
 
+- Step 0, before any session: read-only closure audit per ticket (own AC, the parent's written close rule, who blocks each open criterion). Tell the user which tickets can close today BEFORE the work. 12-07 COINT-21561 family: 0 of 6 closable by work, all blockers were people or user-only tests.
+- Grep memory for the trap before a fix (`grep -il <keyword> memory/`): 12-07 I exact-pinned a child module although `tf_local_module_exact_provider_pin_trap.md` already said not to.
+- Session answers reach the manager cut at 400 chars: ask each session to write its answer to a file in `~/.claude/change-runs/jira-routine/`, then one Haiku reader extracts.
+- End-of-day memory/skill update: sessions write their own memory files only; manager is the single writer for `MEMORY.md` and every `SKILL.md` (collect proposals in one file, one Haiku applies).
+- Copy scratchpad reports to `~/.claude/change-runs/jira-routine/<PARENT>-day-<date>/` the same day.
+
 Memory: `feedback_multi_ticket_subsession_orchestration.md`.
+
+## Adopting a worker diff (2026-12-07)
+- Every new guard: test against each mode flag of the script (worker's reuse guard broke `--no-push` re-run, clusters b26a1d6).
+- Test brief: copy the dry-run command from the repo README, not from memory (brief lacked `--cluster-answers`, copier went interactive).
+
+## Reviewing a worker's alert / chart toggle (2026-12-07)
+- Chart-side toggle in a Terraform-wrapped chart: grep the module's values map (`locals.tf`). No module input = dead code for every Terraform install. Add the input in the same MR.
+- CronJob alert: `time() - kube_cronjob_status_last_successful_time > N` plus `absent(...)` with `for:`. Never `kube_job_status_failed > 0`: stays true while the failed Job object is kept.
+- Worker comments about metric behaviour are guesses ("reports 0" was wrong: no series before first success).
+- `helm lint` + `helm template` green prove syntax only. Read each expr against metric semantics.
+- PrometheusRule without the CRD fails the Helm release: default off, say so in docs.

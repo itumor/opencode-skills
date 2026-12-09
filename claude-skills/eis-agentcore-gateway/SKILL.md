@@ -1,6 +1,6 @@
 ---
 name: eis-agentcore-gateway
-description: Use when a ticket asks for an Amazon Bedrock AgentCore gateway (MCP, inbound AWS IAM / SigV4) with a built-in connector such as web-search in an EIS GenAI account - "AgentCore web-search gateway", "web-search gateway for <app>", "same setup as COEXT-110620", "bedrock-agentcore:InvokeGateway for <users>", "post the gateway URL" - or when a plan fails with an unknown `connector` block on aws_bedrockagentcore_gateway_target. Reference run COEXT-113326 (Rate Assistant, EIS GenAi Development 358594315652, 2026-11-24).
+description: Use when a ticket asks for an Amazon Bedrock AgentCore gateway (MCP, inbound AWS IAM / SigV4) with a built-in connector such as web-search in an EIS GenAI account - "AgentCore web-search gateway", "web-search gateway for <app>", "same setup as COEXT-110620", "bedrock-agentcore:InvokeGateway for <users>", "post the gateway URL" - or a ticket asks for Bedrock model ARNs / application inference profiles on GenAI PROD 236280551743 ("provide ARNs for <app> on PROD", "same as COEXT-111875 for prod", Haiku/Luna/Sonnet profile for prod), or when a plan fails with an unknown `connector` block on aws_bedrockagentcore_gateway_target. Reference run COEXT-113326 (Rate Assistant, EIS GenAi Development 358594315652, 2026-11-24).
 ---
 
 # AgentCore gateway via eis-bedrock
@@ -94,3 +94,20 @@ Caller runs in another AWS account (EKS pod with IRSA): use a role, not an IAM u
 4. **SSO for local testing** is not Terraform. One AD group per team (`aws_pnt_<team>@exigengroup.com`) mapped by Aurimas to permission set `EISBedrockModelsProfiles` on the account; members added by an EISHELP Access Request. Who has access, without Identity Center admin: memory `genai_sso_access_check_without_idc_admin.md`.
 5. **Jira comment** (user posts): profile name + ARN, service user, Vault path + field names, key date + rotate-by date, open items, ask for one test call.
 6. After a squash merge the local feature branch is "not fully merged" for git forever; prove `git diff <branch> origin/main` is empty, then the user force-removes it (guard R8 stops me).
+
+## PROD GenAI account 236280551743 is NOT in Terraform (added 2026-12-08, COEXT-114114)
+- No repo in group 1711 manages it (grep genai/bedrock/dochub: only `eis-genai-development` = dev 358594315652). Profiles are hand-made, us-west-2, named `team-<team>-<model>-usw2-PROD`, tags `Type=Model, ModelName, UseCase, Team, Env=PROD, TeamID=aws_pnt_<team>@exigengroup.com, Contact`. Do not propose a TF MR; copy the tag set from an existing profile (`bedrock list-tags-for-resource`).
+- Profile: `bedrock create-inference-profile --model-source copyFrom=arn:aws:bedrock:us-west-2:236280551743:inference-profile/us.<model-id>` (system profiles `us.anthropic.claude-haiku-5-5`, `us.openai.gpt-5.6-luna`, list with `--type-equals SYSTEM_DEFINED`). Prod mutation: write a one-file script (`change-runs/jira-routine/<KEY>.create-profiles.sh`), user cats then runs it; I never run it. Profiles are free, usage is billed.
+- Pre-check, read-only: `bedrock get-foundation-model-availability --model-id <id>` (want `authorizationStatus AUTHORIZED`; `agreementAvailability NOT_AVAILABLE` is normal). On dev AUTHORIZED still gave a Marketplace 403 at invoke time (11-26), so ALWAYS prove with `bedrock-runtime converse --model-id <new profile ARN> --inference-config '{"maxTokens":20}'`. Prod passed first time for Haiku 5.5 and Luna 5.6.
+- Credential: only Bedrock user = `aws-bedrock-eis` (group `aws-bedrock-eis-mg-group` -> `AmazonBedrockLimitedAccess` = InvokeModel on `*`), so new profile ARNs need no policy change. Prove with `iam simulate-principal-policy` (ignores SCPs); not proof the app's Vault key is this user.
+- zsh trap: `P="--profile X --region Y"; aws ... $P` fails "Unknown options"; use an array `P=(--profile X --region Y)` and `"${P[@]}"`.
+- Draft: say what was proven (admin-role invoke, simulate) vs assumed (app key = aws-bedrock-eis). Never "Not done: credentials" before reading the IAM user.
+
+## GenAI PROD 236280551743: profile ARNs, no IaC (added 2026-12-08, COEXT-114114)
+Prod is NOT in Terraform: no repo in group 1711 manages it (dev is `eis-genai-development`). All prod app profiles are console/CLI-made.
+1. `aws sso login --profile EIS-GenAi-Production` (us-west-2). Read first: `aws bedrock list-inference-profiles --type-equals APPLICATION` -> naming `team-<team>-<app>-<model>-usw2-PROD`, tags Type/ModelName/UseCase/Team/Env/TeamID/Contact. Copy tags from the team's existing profile (DocHub old one: 8g13fb2ptgeh, Haiku 4.5).
+2. Model access: `aws bedrock get-foundation-model-availability --model-id <id>` -> AUTHORIZED/AVAILABLE. Only a real invoke rules out the Marketplace 403 (dev Luna hit it 11-26; prod Luna did not, 12-08).
+3. Create = user-run script (prod mutation): `prod-create-profiles-example.sh` in this dir, `copyFrom` the system profile `us.<vendor>.<model>`, add tag `Issue=<KEY>`.
+4. Verify: `get-inference-profile` ACTIVE + `bedrock-runtime converse --model-id <profile ARN>` returns text.
+5. Credential: prod has ONE Bedrock IAM user, `aws-bedrock-eis` (group `aws-bedrock-eis-mg-group` -> AWS `AmazonBedrockLimitedAccess`, InvokeModel on `*`; inline `BedrockRerankAccess`). New profiles need no policy change: prove with `aws iam simulate-principal-policy --policy-source-arn arn:aws:iam::236280551743:user/aws-bedrock-eis --action-names bedrock:InvokeModel --resource-arns <profile ARNs>`. SCPs not covered by simulate.
+6. Draft: ARNs + ACTIVE + invoke OK + tags + creds line; close after requester confirms from the app. ~30 min end to end.

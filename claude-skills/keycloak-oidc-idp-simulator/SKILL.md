@@ -40,3 +40,14 @@ Fits self-hosted apps (Argo CD, Headlamp, Grafana...). Does NOT fit AWS-managed 
 - PR-Agent claimed `--import-realm` was removed in Keycloak 25+: false (26.8.1 `--help` lists it); verify bot claims against the pinned image.
 - Squash-merged branch + follow-up commits = conflict: new branch from `origin/main`, cherry-pick, new MR (no force push).
 - Login with the AD username (sAMAccountName), not the email; 3 wrong passwords lock the Keycloak user for 15 min (AD account unaffected).
+
+## Login test run sheet (user runs logins) (2026-12-07)
+- Agents never log in, not even poc-* users. Hand a run sheet: row = criterion, user, steps, expected, what to record.
+- Test values: point to `components-playground/cyberark-sim/files/cyberark-mock-realm.json` `.users[n].credentials[0].value`; never copy.
+- One private window per user (Keycloak SSO cookie logs the previous user back in).
+- Unassigned user (poc-none): simulator gives an empty Argo CD session, not `access_denied`.
+- Reference: `~/.claude/change-runs/jira-routine/COINT-21591.handover-2026-12-07.md`.
+
+## Token timeout test (2026-12-07)
+- Argo CD refreshes id_token silently at exp (300 s here). Test: cookie value changes after 6 min; login page only after SSO idle 1800 s (close tab) or max 36000 s.
+- Memory `argocd-oidc-silent-refresh-at-id-token-exp`.

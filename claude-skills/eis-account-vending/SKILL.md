@@ -25,7 +25,8 @@ Repo root `iac/solutions/account-vending`. User doc = `USER_GUIDE.md`; engineer 
 - Docs: `PROVISION_GUIDE.md`, `ROLLOUT_GUIDE.md`. Wiki: public Step 1-3 pages unchanged; additive drafts under personal page 932185059 (manual text verbatim + "Automated way" section).
 - Not proven live: the chain into the layer apply (stand-in tools only). eis-pnt can only plan/apply `lower-infra-bootstrap` (no hub TGW / DNS zone).
 ```bash
-git clone ssh://git@sfo-cvdevopsgit01.eqxdev.exigengroup.com:2224/iac/solutions/account-vending.git
+# https is what the docs show since 2026-12 (review COINT-21710); ssh://git@...:2224/... still works with a key
+git clone https://sfo-cvdevopsgit01.eqxdev.exigengroup.com/iac/solutions/account-vending.git
 cd account-vending
 ./vend                          # new account: questions -> preview (dry-run) -> y/N -> create/update -> prints id
 ./vend accounts/<prefix>-<env>  # rerun same account, no questions (idempotent: update only)
@@ -61,7 +62,7 @@ cd account-vending
   account, then `vend.py`. Cleanup refuses blank ACCOUNT_ID (blank after `copier recopy`; run vend.py first).
 - Fix answers: `.venv/bin/copier recopy --trust -d k=v accounts/<slug>`; advanced answers need `-d advanced=true` too.
 - Prove a branch's copier default with `copier copy --trust --defaults --vcs-ref=HEAD -d customer=.. -d project_prefix=.. -d environment=.. <abs path> <out>`; without it copier uses the latest tag (old template, no account.env).
-- Releases: default branch is `master`; `v1.0.0` (2026-11-05) sits on pre-!2 master `ef7d35c` (stale); `v2.0.0` = master `6b7927d` (!2 merged, current). Tag a new version after each merge (ask user for the number), never move a pushed tag. Agent cannot push tags (deploy-guard denies it): create the tag locally with literal `git -C <path>`, hand the user the push line.
+- Releases: default branch is `master`; `v1.0.0` (2026-11-05) sits on pre-!2 master `ef7d35c` (stale); `v2.0.0` = master `6b7927d` (!2 merged); `v3.0.0` = master `6bba967` (one-shot `./vend`, current on 2026-12-03). Check with `git ls-remote --tags origin` before quoting a version. Tag a new version after each merge (ask user for the number), never move a pushed tag. Agent cannot push tags (deploy-guard denies it): create the tag locally with literal `git -C <path>`, hand the user the push line.
 - Cosmetic: copier prints "No git tags found" + DirtyLocalWarning at start (local untagged template). Harmless.
 - Tests: `python3 vend.py --selftest` (stubbed); real E2E `tests/e2e.py` ONLY in eis-pnt (24 cases, ~12 min,
   report accounts/e2e/report.md) — login + command in memory `eis_pnt_org_vending_testbed`.
@@ -225,7 +226,15 @@ Atlantis role), switching to `aws0<code>atlantis01` only after the toolchain Atl
 ## Wiki docs for Step 1 (checked 2026-11-09)
 Live pages: draft 928030111 (COINT-21710, personal space), old "Step 1: Account Vending" 853151167 (legacy two-script flow, wrong now), Workflow 851742375, Step 2 853151174. Publish = replace 853151167 in place. Before publishing check: (1) Step 2 `role_default` must equal vending `ROLE_DEFAULT` (default `aws0iacdeveks01-atlantis`, a later change is blocked by the guard); (2) Lower and Upper accounts need different project codes (global bucket name `aws{region}{code}tfstate`, dry-run to prove); (3) Workflow page: only the management account can run Step 1, `eu-west-1` = `aws01`; (4) latest tag/date from `git ls-remote --tags origin`; (5) `find_existing_account` matches by name only. Read collapsed wiki sections via `plugins/viewstorage/viewpagestorage.action?pageId=<id>`. Details: memory `vending-wiki-step1-doc-review-2026-11-09`.
 
-## Steps 2+3 after `./vend` and the questions now (COINT-21712, account-vending !8 reworked 2026-11-16, not merged)
+## Changing the tool itself: MR in `iac/solutions/account-vending` (2026-12-03, !10)
+- Repo has NO `.gitlab-ci.yml`, NO `.pre-commit-config.yaml`, no Atlantis: no pipeline will ever show; the merge-gate script does not apply, the user merges. PR-Agent does review it (Reviewer Guide + Code Suggestions within ~1 min).
+- Worktree off fetched `origin/master`, commit style `fix(account-vending): COINT-N - msg`.
+- Offline test set, all from the worktree with its `.venv/bin/python3`: `python3 vend.py --selftest`, `tests/test_provision.py`, `tests/test_edges.py` (47), `tests/test_rollout.py`, `bash tests/test_vend_handoff.sh` (stand-in tools, 14 checks), `tests/provision_offline.py --template <local client template checkout>` (NOT RUN without that checkout: say so). Never `tests/e2e.py` outside eis-pnt, never `./vend` / `rollout.py --apply` for real. The selftest log prints "Deleted empty bucket ..." lines: stubbed.
+- Question names for docs or prompts: `copier.yml` (customer, project_prefix, environment, aws_profile, aws_region, lower_cidr, cognito_url, advanced, then org, issue, account_name, email_slug, sso_region, ou_name, parent_id, enable_identity_center_assignment, identity_center_assignments, role_default). Confirm prompts: `vend:80` `Create/update account '<name>' now? [y/N]`, `rollout.py:88` `Apply <layer> (...)? [y/N]`, provision plan confirm once.
+- !10 (open 12-03, head `b74ef71`): `lib/stages.py` stores `http_url_to_repo` as `url` and clones the new project over HTTPS; old state records with only `ssh` keep cloning from it. Until merged + tagged the tool needs an SSH key in GitLab; after it, HTTPS git credentials. GitLab returns `http_url_to_repo` on host `sfo-devopsgit01...`, a DNS alias of `sfo-cvdevopsgit01` (ls-remote over it works). Real HTTPS push from the tool: not run.
+- One-shot prompt for AI agents (wiki Overview draft 932185107, source `~/gitwork/iac/docs/COINT-21710/work/oneshot/PROMPT.txt`): never run end to end; recipe in skill `confluence-user-guide-from-code`.
+
+## Steps 2+3 after `./vend` and the questions now (COINT-21712, account-vending !8, merged to master 2026-11-17 = v3.0.0)
 - Questionnaire for a **Lower** account: customer, prefix, environment, mgmt AWS profile, region, **Jira issue (default `NOJIRA-0`)**, **/21 CIDR** (aligned or blank), **IdC SAML URL** (blank = placeholder), advanced? Upper: same minus CIDR and URL. New account.env keys: `LOWER_CIDR`, `COGNITO_URL`.
 - `./vend` then runs `provision.py <account.env> --confirm --watch` (shows the plan, asks once, creates GitLab project + webhook + first MR, watches checks). `--yes` only prints the command. By hand: `python3 provision.py accounts/<f>/account.env --confirm --watch`; preview: `--dry-run`.
 - Defaults/derived: group `iac/projects/aws`; repo name from customer; AWS profile for the webhook value = the profile for account 182399717428 found in `~/.aws/config` (several match -> asked; the user's laptop has 3). Blank CIDR is asked; no terminal -> stops and names it.

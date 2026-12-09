@@ -248,3 +248,7 @@ capability-level `VIEWER` role mapping) — merged and live-verified 2026-09-01.
 
 Related skills: `argocd-cluster-onboarding`, `eis-idc-scoped-ssm-access`, `cyberark-eis-install`,
 `headlamp-cyberark-oidc-integration`.
+
+## Self-hosted (eis-self-argocd) names (12-07)
+- Release name is `argo-cd`: workloads are `argo-cd-argocd-server` etc.; `argocd-cm`, `argocd-rbac-cm`, `argocd-secret` keep their names.
+- Local admin: `admin_enabled` -> `configs.cm."admin.enabled"`; `values` wins. Module + chart (argo-cd 10.10.5) set no admin password. Procedure: module `docs/break-glass.md` (v1.3.0), untested (C5).

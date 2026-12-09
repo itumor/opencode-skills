@@ -1,0 +1,98 @@
+{
+  "title": "Pod to AWS without access keys: on-prem IRSA lab",
+  "voice": "af_heart",
+  "say_map": {
+    "kube-apiserver": "kube A P I server",
+    "API server": "A P I server",
+    "sts.amazonaws.com": "S T S dot amazon A W S dot com",
+    "pto-reference": "P T O reference",
+    "demo-app": "demo app",
+    "IRSA": "I R S A",
+    "WAF": "waff",
+    "OIDC": "O I D C",
+    "HTTPS": "H T T P S",
+    "STS": "S T S",
+    "IAM": "I A M",
+    "AWS": "A W S",
+    "EKS": "E K S",
+    "ARN": "A R N",
+    "URL": "U R L",
+    "CLI": "C L I",
+    "S3": "S three",
+    "kubelet": "kube-let",
+    "key ID": "key I D"
+  },
+  "scenes": [
+    {
+      "id": "intro", "chapter": "Intro",
+      "sentences": [
+        {"text": "This video explains how a pod on a Kubernetes cluster outside AWS gets AWS access without any access keys.", "visual": {"type": "title", "heading": "Pod to AWS without access keys", "sub": "On-prem IRSA lab, COINT-21929"}},
+        {"text": "It covers the architecture, the code, a live demo, and what a real cluster needs.", "visual": {"type": "title", "heading": "Pod to AWS without access keys", "sub": "Architecture. Code. Demo. What a real cluster needs."}}
+      ]
+    },
+    {
+      "id": "problem", "chapter": "The problem",
+      "sentences": [
+        {"text": "On EKS, pods get AWS permissions through IAM roles for service accounts, IRSA for short.", "visual": {"type": "bullets", "heading": "The problem", "items": ["EKS: pods get AWS permissions through IAM roles for service accounts (IRSA)", "On-prem cluster: not built in. Usual workaround is a long-lived access key in a secret", "Long-lived keys leak, are hard to rotate, are not tied to one workload", "Lab: same IRSA mechanism on our own cluster (kind on a laptop + AWS account pto-reference)"], "show": 1}},
+        {"text": "An on-premise cluster has no such feature built in. The usual workaround is a long-lived access key stored in a secret.", "visual": {"type": "bullets", "show": 2}},
+        {"text": "Long-lived keys leak, are hard to rotate, and are not tied to one workload.", "visual": {"type": "bullets", "show": 3}},
+        {"text": "The lab shows the same IRSA mechanism working on a cluster we run ourselves. Here it is a kind cluster on a laptop, and the AWS account is pto-reference.", "visual": {"type": "bullets", "show": 4}}
+      ]
+    },
+    {
+      "id": "architecture", "chapter": "Architecture",
+      "sentences": [
+        {"text": "This is the lab as built. On the left is the laptop cluster. On the right is AWS.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "full", "caption_tag": "Lab as built"}},
+        {"text": "Step one. The pod starts with the service account demo-app. A webhook adds the role ARN and a token file to the pod.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "laptop", "step": 1}},
+        {"text": "Step two. The kubelet asks the API server for a token with audience sts.amazonaws.com. The API server signs it with our own private key.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "laptop", "step": 2}},
+        {"text": "Step three. The AWS CLI in the pod sends that token to STS and asks to assume the role.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "full", "step": 3}},
+        {"text": "Step four. STS looks up the IAM OIDC provider and downloads the public keys from the issuer URL. That URL is CloudFront in front of a private S3 bucket.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "aws", "step": 4}},
+        {"text": "Step five. STS checks the role trust policy. The token subject and audience must match exactly.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "aws", "step": 5}},
+        {"text": "Step six. STS returns credentials that last one hour. The pod calls S3 and Parameter Store, and the role policy limits what it can do.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "full", "step": 6}},
+        {"text": "Step seven. CloudTrail records the session with the provider and the service account name.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "aws", "step": 7}},
+        {"text": "One important point. The pod never calls the issuer URL. Only STS reads it. The cluster needs outbound HTTPS to STS and nothing else.", "visual": {"type": "image", "src": "assets/architecture.png", "focus": "full", "callout": "Pod never calls the issuer URL. Cluster needs outbound HTTPS to STS only."}}
+      ]
+    },
+    {
+      "id": "code", "chapter": "The code",
+      "sentences": [
+        {"text": "Now the code. This is the kind cluster config. Two API server flags set our issuer URL and the address of the public keys.", "visual": {"type": "code", "file": "kind/kind-onprem-lab.yaml", "lines": [1, 19], "hl": [18, 19]}},
+        {"text": "These lines mount our own signing key into the node, so every service account token is signed with it.", "visual": {"type": "code", "file": "kind/kind-onprem-lab.yaml", "lines": [1, 19], "hl": [7, 8]}},
+        {"text": "This is the service account. One annotation names the IAM role.", "visual": {"type": "code", "file": "manifests/05-serviceaccounts.yaml", "lines": [1, 7], "hl": [7]}},
+        {"text": "This is the demo pod. It has no AWS settings at all. No keys, no environment variables, no volumes.", "visual": {"type": "code", "file": "webhook/20-pod-webhook.yaml", "lines": [1, 11], "hl": [7]}},
+        {"text": "And this is the same pod inside the cluster. The webhook added the role ARN, the token file path, the region, and a token volume with audience sts.amazonaws.com.", "visual": {"type": "code", "file": "captures/live-pod.yaml", "lines": "all", "hl_regex": "AWS_ROLE_ARN|AWS_WEB_IDENTITY_TOKEN_FILE|AWS_REGION|audience", "label": "live pod after the webhook (env, volumeMounts, volumes only)"}, "requires": "captures/live-pod.yaml"},
+        {"text": "Now the AWS side, as Terraform. First the issuer. CloudFront sits in front of a private S3 bucket and serves it under our own host name.", "visual": {"type": "code", "file": "TF", "lines": [52, 80], "hl": [63, 67, 71, 77], "label": "issuer: CloudFront in front of a private bucket"}},
+        {"text": "The bucket holds only two small files: the discovery document and the public key list. The private key is never uploaded.", "visual": {"type": "code", "file": "TF", "lines": [90, 113], "hl": [94, 110], "label": "issuer documents: public keys only"}},
+        {"text": "Next the IAM OIDC provider. It tells AWS to accept tokens from our issuer, for the audience sts.amazonaws.com.", "visual": {"type": "code", "file": "TF", "lines": [115, 128], "hl": [118, 119], "label": "IAM OIDC provider"}},
+        {"text": "Then the role. Its trust policy allows exactly one subject, the service account demo-app in namespace demo, and one audience.", "visual": {"type": "code", "file": "TF", "lines": [130, 153], "hl": [145, 146], "label": "role trust policy"}},
+        {"text": "The permission policy is small. List and read one bucket, and read one parameter.", "visual": {"type": "code", "file": "TF", "lines": [155, 183], "hl": [166, 172, 178], "label": "role permission policy"}},
+        {"text": "These four values must match between Kubernetes and AWS: the issuer URL, the namespace and service account name, the audience, and the role ARN.", "visual": {"type": "table", "heading": "Must be equal on both sides", "head": ["Kubernetes", "AWS"], "rows": [["service-account-issuer flag", "OIDC provider url"], ["namespace demo + service account demo-app", "trust :sub = system:serviceaccount:demo:demo-app"], ["token audience sts.amazonaws.com", "trust :aud and provider client id"], ["eks.amazonaws.com/role-arn annotation", "the IAM role"]]}}
+      ]
+    },
+    {
+      "id": "demo", "chapter": "Demo",
+      "sentences": [
+        {"text": "Now the demo. Every step is one command of a small script.", "visual": {"type": "terminal", "show": "usage"}},
+        {"text": "First we mint a token for the service account and decode it. The issuer is our URL, the subject is the service account, and the audience is STS.", "visual": {"type": "terminal", "capture": "captures/token.txt", "cmd": "./demo.sh token"}},
+        {"text": "Next we read the public issuer documents. The key ID in the token is in the published key list.", "visual": {"type": "terminal", "capture": "captures/issuer.txt", "cmd": "./demo.sh issuer"}},
+        {"text": "Now the pod itself. It asks AWS who it is, and AWS answers with the lab role. Then it lists the bucket and reads one parameter.", "visual": {"type": "terminal", "capture": "captures/pod.txt", "cmd": "./demo.sh pod"}},
+        {"text": "Then the cases that must fail. Another parameter is denied. Listing all buckets is denied. A pod in another namespace, another service account, and a token with the wrong audience cannot assume the role at all.", "visual": {"type": "terminal", "capture": "captures/deny.txt", "cmd": "./demo.sh deny"}},
+        {"text": "Finally the audit trail. CloudTrail shows each session with the OIDC provider and the service account name.", "visual": {"type": "terminal", "capture": "captures/audit.txt", "cmd": "./demo.sh audit", "fallback_card": "CloudTrail, checked 3 Dec 2026: 3 sessions, provider = our OIDC provider, subject = system:serviceaccount:demo:demo-app, audience = sts.amazonaws.com (not re-run for this video)"}}
+      ]
+    },
+    {
+      "id": "real", "chapter": "Real cluster and open items",
+      "sentences": [
+        {"text": "For a real on-premise cluster, the platform team owns the API server flags, the signing key, and the webhook.", "visual": {"type": "bullets", "heading": "Who owns what in a real setup (proposed)", "items": ["Platform team: API server flags, signing key and rotation, webhook", "Cloud team: issuer hosting, IAM OIDC provider (one per cluster), one role per service", "Service team: one annotation on its service account", "Open: key rotation needs a short cache time on keys.json (CloudFront served the old file). Denied attempts in CloudTrail not verified."], "show": 1}},
+        {"text": "The cloud team owns the issuer hosting, the OIDC provider, and one role per service.", "visual": {"type": "bullets", "show": 2}},
+        {"text": "The service team only adds an annotation to its service account.", "visual": {"type": "bullets", "show": 3}},
+        {"text": "Two things are still open from the lab. Key rotation needs a short cache time on the key file, because CloudFront kept serving the old one. And denied attempts in CloudTrail are not verified yet.", "visual": {"type": "bullets", "show": 4}},
+        {"text": "One possible improvement is AWS WAF in front of CloudFront, so the issuer is less open.", "visual": {"type": "bullets", "heading": "Possible hardening of the issuer (not built, not tested)", "items": ["AWS WAF in front of CloudFront", "Useful rules: rate limit, allow only GET on the two issuer paths", "Limit: an allow list of only our own IP addresses would also block AWS STS. STS downloads the keys from the public internet, and AWS publishes no address range for it", "By design the issuer serves public keys only, the same as the issuer of an EKS cluster"], "show": 1}},
+        {"text": "WAF can rate limit requests and allow only the two issuer paths.", "visual": {"type": "bullets", "show": 2}},
+        {"text": "There is one limit. If WAF allows only our own IP addresses, AWS STS is blocked too, because STS downloads the public keys from the internet and AWS publishes no address range for that. Every pod login would then fail.", "visual": {"type": "bullets", "show": 3}},
+        {"text": "So the issuer stays reachable for AWS. It serves public keys only, the same as the issuer of an EKS cluster.", "visual": {"type": "bullets", "show": 4}},
+        {"text": "That is the solution. Short-lived credentials, tied to one workload, with no access keys anywhere.", "visual": {"type": "title", "heading": "Short-lived credentials. One workload. No access keys.", "sub": "Kit: docs/coint-21929-onprem-irsa-demo"}}
+      ]
+    }
+  ]
+}

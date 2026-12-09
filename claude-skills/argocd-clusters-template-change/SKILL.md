@@ -259,3 +259,6 @@ Plus `observascope-logging.storage.aws` (the chart does not render without it) a
   `--preview-answers`
 - `argocd-cluster-onboarding` skill — the end-to-end onboarding this template feeds
 - `argocd-ci-pipeline-diagnosis` skill — for the consumer repo's CI
+
+## Self-hosted seed dry-run (12-07)
+- `seed-cluster-repo.sh --no-push --account --region --hub <local> --ref <sha> --defaults --data kubernetes_version=x --cluster-answers self-hosted/answers.example.yml --only <3 public-chart components> --workdir <new dir>` + empty HELM_* dirs (private Nexus repo 401 otherwise fails every `helm dependency build`); gitlab-ci-local from a fresh clone. Proven on ee7ab57: exit 0, kubeconform 34 valid. Not proven: CodeCommit push/PR path, components with private-Nexus deps.
