@@ -144,3 +144,9 @@ Use when the ask is "add a page / option to this Lucid doc" or "update the compa
 - 99 KB / 10 pages in one `lucid_create_diagram_from_specification` call works. No split needed.
 - Lucid MCP cannot delete or add pages to an existing doc from a spec: rebuild as new doc, rename old "OLD DRAFT (delete)".
 - 10-page generator example: `gen_irsa_onprem_deck_v2_example.py` (`--new-only` flag emits only added pages).
+
+## Script how-it-works page added to an existing doc (verified 2026-12-09, doc 499dc27d page 5, COINT-21579)
+- Clean on first try: `pages.addPage`, then `copyPasteItems` of the sibling flow page's snake (8 boxes + 7 lines + 2 headings), `setText` per box with title + detail, re-style (`setItemTextStyle` size 6, then `setPartialTextStyle` bold on the title, `occurrences:[1]`).
+- Event table below the snake: `skills.tables.create({columnWidths:[...], style:'headerRow', headerFillColor, textVAlign:'middle', cells})`, then `setItemTextStyle` font 6 and `setAutoResize(id,{height:true})`. No clipping, no manual row heights.
+- Keep the PDF in step: add a `<h2 class="pb">` section with the page PNG + steps + table to the guide HTML and re-print with headless Chrome; check new pages with `pdftoppm -f N -l N -r 50 -png` (Read of the PDF is blocked by a line-count hook).
+

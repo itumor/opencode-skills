@@ -26,6 +26,7 @@ description: Use when transitioning, logging or editing worklog time, commenting
 | All issues I commented on | `GET /search?jql=issueFunction in commented("by eramadan")` (ScriptRunner, verified 2026-11-06); then `/issue/KEY/comment`, filter `author.name` |
 | Attach file | `POST /issue/{KEY}/attachments` multipart, header `X-Atlassian-Token: no-check`, field `file` → 200 |
 | Attach file once (replay-safe) | `~/.claude/scripts/jira-attach-once.sh KEY file...` skips names already attached; attach BEFORE the comment that links `[^name]` |
+| Replace a changed attachment | attach-once skips a same-name file, so: GET `?fields=attachment`, upload new, `DELETE /attachment/{id}` the old ids (204, no restore), re-list. 2026-12-09 COINT-21579: a hand-rolled attach loop run twice + 2 UI uploads left 8 duplicates (Jira names repeats `-1.pdf`, `-2.pdf`); use attach-once, never a fresh loop |
 | **Total effort on an epic/story** | `GET /issue/{KEY}?fields=timespent,aggregatetimespent` — `timespent` = that issue only; **`aggregatetimespent` = issue + all sub-tasks** (the number you want when quoting a whole workstream) |
 | **Who burned the hours** | `GET /search?jql=parent={KEY} AND timespent>0 ORDER BY timespent DESC&fields=summary,timespent,status` — splits OUR hours from other teams' sub-task hours |
 
