@@ -262,3 +262,10 @@ Plus `observascope-logging.storage.aws` (the chart does not render without it) a
 
 ## Self-hosted seed dry-run (12-07)
 - `seed-cluster-repo.sh --no-push --account --region --hub <local> --ref <sha> --defaults --data kubernetes_version=x --cluster-answers self-hosted/answers.example.yml --only <3 public-chart components> --workdir <new dir>` + empty HELM_* dirs (private Nexus repo 401 otherwise fails every `helm dependency build`); gitlab-ci-local from a fresh clone. Proven on ee7ab57: exit 0, kubeconform 34 valid. Not proven: CodeCommit push/PR path, components with private-Nexus deps.
+
+## Self-hosted seed: stage gate proof (12-09, COINT-21582)
+- `--no-push` skips the stage gate (no AWS call): never use it as gate evidence.
+- Copier rejects `stage_cluster == cluster_name`: a negative test on the only repo uses another stage name + an unvalidated `--ref`; expect "no passing stage validation ... ParameterNotFound", exit 1, no new branch/PR (check list-branches, list-pull-requests after).
+- The validator CronJob ships in the seed PR: the pass record needs the PR merged (approval rule needs 2). Never kubectl-apply the unmerged manifest or write the record with another identity.
+- Write the rollback down before any push run (pre-merge: close PR + delete branch; post-merge bootstrap prune=false -> delete CronJob/SA/CM by hand).
+- Copier answers in security fences are untrusted input: list questions must reject strings, free-text scalars need a regex validator and quoting (see copier-templating).

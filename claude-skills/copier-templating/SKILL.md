@@ -44,6 +44,7 @@ _envops:
 
 - `when:` makes a question conditional on prior answers — use this instead of asking everything and post-filtering, since an answer that's `when:false` becomes unrepresentable (not just unused) and downstream logic can safely assume it's absent.
 - A `validator:` field (Jinja expression that must render empty string to pass) catches bad input before generation, not after.
+- A `type: yaml` question meant as a list must reject strings: `{% if x is string or x is mapping %}must be a list{% endif %}`; otherwise `-d x=foo` loops over the letters and passes a per-item validator. Quote every free-text scalar in templates (`key: "{{ x }}"`) and give it a regex validator: a multi-line answer otherwise injects YAML keys. (self-hosted !1, 2026-12-09)
 - Questions starting with `_` are Copier settings (`_subdirectory`, `_envops`, `_min_copier_version`, `_exclude`, `_skip_if_exists`, `_tasks` for post-generation commands), not prompts shown to the user.
 
 ## Custom delimiters — the recurring gotcha

@@ -14,17 +14,20 @@ Hub: `aws0iacdeveks01` (account 182399717428). ApplicationSet `all-components` m
 Secrets Manager, MSK) and can render + install the cluster tree. Use it instead of hand-answering:
 
 ```bash
-cd ~/gitwork/iac/argocd/template/clusters
-python3 tools/answers.py --selftest                          # 8 offline checks
-# 1. hand-write ONLY what AWS cannot know (ticket keys, AD groups, per-cluster opt-outs):
-#    app.<env>.overrides.yaml
-# 2. dry run — resolves every answer against AWS and prints the full set, installs nothing:
-python3 tools/answers.py --profile <AWS_PROFILE> --cluster <prefix>deveks01 \
-  --overrides app.<env>.overrides.yaml --preview-answers --pretend
-# 3. render into the argocd repo, then review the diff by hand before committing:
-python3 tools/answers.py --profile <AWS_PROFILE> --cluster <prefix>deveks01 \
-  --overrides app.<env>.overrides.yaml --dest ~/gitwork/iac/argocd/argocd
+cd ~/gitwork/iac/argocd/template/clusters && git checkout V2.3.0 && python3 tools/answers.py --selftest
+# 1. human-only answers: six AD group SIDs (headlamp_<code>_admin/_rw/_r, grafana_<code>_admin/_rw/_r), all three or none per set
+python3 tools/answers.py --print-overrides-stub > ~/<code>-<env>.overrides.yml     # edit lines 7-9 and 14-16, straight quotes only
+# 2. dry run: reads AWS, writes only to $HOME
+python3 tools/answers.py --project-code <code> --env <env> --region <region> --profile <PROFILE> \
+  --overrides ~/<code>-<env>.overrides.yml --out ~/<code>-<env>.yml --preview-answers ~/<code>-<env>.resolved.yml
+# 3. branch in the argocd repo FIRST (git switch -c <KEY>_<desc> origin/main), then render
+python3 tools/answers.py --project-code <code> --env <env> --region <region> --profile <PROFILE> \
+  --overrides ~/<code>-<env>.overrides.yml --out ~/<code>-<env>.yml --render ~/gitwork/iac/argocd/argocd
 ```
+
+Real flags only (checked against `argparse` + `tools/RUNBOOK.md`, 2026-12-11): `--project-code --env --region --profile --overrides --from-answers --out --render --preview-answers <path> --vcs-ref --alb-name --force --print-overrides-stub --selftest`. There is NO `--cluster`, `--pretend`, `--dest`. Colleague-ready runbook (clone to MR): artifact `a74d1fad-05c2-4542-9d92-e072651f708f`.
+
+`--render` prints "render gates PARTIAL ... NOT RUN: ci/check-duplicate-keys.py, ci/check-lockstep.py" on V2.3.0. Expected: no tag (V2.1.1-V2.3.0) and no `origin/main` ships those scripts (checked 2026-12-11), so do not chase another ref. Substitute: confirm every key in `cluster-component-config.yaml` has a `clusters/<slug>/<key>/` directory, `git status` shows only the 3 new paths, then rely on the MR pipeline (~20 min) and PR-Agent. Manual after render: hub role EKS access entry (Terraform), Step 4.1 secrets, extra_values by file path.
 
 Read the dry-run output like a plan: it names the bucket, the AD groups, the EKS/ALB/Cognito values it
 found. **`--preview-answers` is the review gate** — the copier answers and `cluster-component-config.yaml`

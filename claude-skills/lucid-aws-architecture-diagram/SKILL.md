@@ -150,3 +150,15 @@ Use when the ask is "add a page / option to this Lucid doc" or "update the compa
 - Event table below the snake: `skills.tables.create({columnWidths:[...], style:'headerRow', headerFillColor, textVAlign:'middle', cells})`, then `setItemTextStyle` font 6 and `setAutoResize(id,{height:true})`. No clipping, no manual row heights.
 - Keep the PDF in step: add a `<h2 class="pb">` section with the page PNG + steps + table to the guide HTML and re-print with headless Chrome; check new pages with `pdftoppm -f N -l N -r 50 -png` (Read of the PDF is blocked by a line-count hook).
 
+
+## Options deck grown tab by tab with Haiku workers (verified 2026-12-10, doc 4a5cd75c, COEXT-111879)
+- One brief FILE + one rows JSON per table, one Haiku worker per change (3-4 min each). Manager reads the exported PNG, never the worker's "looks clean".
+- **Current page is NOT kept between scripts**: `navigateToPage` at the top of every editing script, then check the new item's page. A heading + table landed on page 1 once.
+- **User renames / reorders tabs between turns**: brief "list pages, find the page BY TITLE text", never by number or remembered order. Page ids can carry a trailing dot (`L7kUJI0kTjZ.`). Notes that say "page 5" go stale: write the tab name.
+- **Table cells CAN be edited in place** (supersedes "cannot be edited by script" above): `skills.tables.setCellText` / `getCellText`, per-cell fill, add a row at the end. Font and fills are kept. Brief: confirm row label first (read back col 0), then set, then read back.
+- Bigger change (new columns): `tables.create` at the old x/y, confirm rows x cols on the right page, only then delete the old table id.
+- Option variant of a diagram: `addPage`, `copyPasteItems` of ALL items of the base page (idMap), then edit only the copy. Icon from another tab: `copyPasteItems` of that one icon (leave its tag behind), `moveBlock`, re-point existing lines with `editLineEndpoint` instead of new lines.
+- A line that starts at an icon runs through that icon's caption: start it at the caption bottom. Label between two icons: separate small text block above the line, not a line label.
+- "Page unchanged" proof = look at the PNG. Two exports of the same page differ in bytes; same file size is not identity (a worker reported "identical", `cmp` said differ).
+- `lucid_export_document_as_PNG` has no target path: copy from the tool-results dir.
+- Colour words reused across tables: REMOVE / OPEN #f8d7d2, REPLACE / REBUILD #fbe9c6, KEEP / NEW / COVERED #ddf0da, header #232f3e white bold 9pt.

@@ -163,6 +163,8 @@ Tests reveal intent and coverage:
 
 Answer the last question by experiment, not by reading. Invert one condition the change adds (drop a negation, swap `&&` for `||`), run the suite, then restore the file from a copy. A mutation that stays green is a finding: name the test case that is missing. For a project-wide mutation score, see `constraint-driven-development`.
 
+Terraform variable `validation` blocks: a literal `condition = true` is not a valid mutation (`The condition for variable "x" must refer to var.x`); the run errors and proves nothing. Use a tautology on the same variable (`var.x.enabled || !var.x.enabled`). Check each rule has its own `expect_failures` run: a test that switches off two components at once can leave the rule between them unexercised. Where a guard hook blocks the agent's `terraform test`, prepare the mutated copy and hand the user one `terraform -chdir=<copy> test` line.
+
 ### Step 3: Review the Implementation
 
 Walk through the code with the five axes in mind:

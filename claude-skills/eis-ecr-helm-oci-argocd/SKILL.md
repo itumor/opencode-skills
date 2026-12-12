@@ -76,6 +76,12 @@ GitLab is an on-prem VM (not on AWS), so OIDC fails; the keyless route is IRSA o
 - A new app on an already-pulled chart version may render from the repo-server cache with no registry call: don't count it as credential proof.
 - Seed pushes to CodeCommit over HTTPS: `git -c credential.helper= -c credential.helper=<aws helper>` (keychain helper 403).
 
+## 8. Pull-through cache (images) — verified 2026-12-10 vndt (COINT-21578, vending-test !26)
+- No credential: quay.io, public.ecr.aws, registry.k8s.io (eis-ecr `credential_secret = false`). Needs an `ecr-pullthroughcache/*` secret: Docker Hub, GHCR, ACR, GitLab, Chainguard. Check the AWS upstream table before calling a token a blocker.
+- Test without a cluster: `aws ecr get-authorization-token` -> curl GET `https://<reg>/v2/<prefix>/<upstream path>/manifests/<tag>` with manifest-list/OCI index Accept; 200 = works, 404 = no rule. `describe-images` is empty for ~20s after the first 200: re-check before calling it failed.
+- Cached repos (e.g. `quay/argoproj/argocd`) and `charts/*` repos are not TF-owned: create `charts/<name>` before `helm push`; put both on the teardown list.
+- Push with an admin profile; `<cluster>-codecommit-write` roles lack `ecr:GetAuthorizationToken`.
+
 ## Gotchas
 - **Vendored charts (pyrra, observascope-*):** if `components/<c>/charts/<dep>/` is committed, Argo renders the vendored copy. Switching only `repository:` to `oci://` is then a CI-only change (`helm dependency build` source), with zero render diff. To really move the chart to ECR, also delete the vendored dir in the same playground MR, then prove Argo fetched from ECR (app Synced/Healthy, render diff = 0). Check first: `git ls-tree -r --name-only origin/main components/<c>/charts | head`.
 - **Source tgz from Nexus `genesis-helm`:** anonymous = 401. The user logs in themselves with `helm repo add genesis-helm https://sfoeisgennexus05.eqxdev.exigengroup.com/repository/genesis-helm --username <u> --force-update` (hidden prompt; never `--password-stdin` in the terminal pane: it echoes and waits for Ctrl-D). Curl `.../repository/genesis-helm/index.yaml` first: on 2026-10-14 the login timed out (`context deadline exceeded`). Fallback: `helm package` the vendored dir and say the digest differs from Nexus.

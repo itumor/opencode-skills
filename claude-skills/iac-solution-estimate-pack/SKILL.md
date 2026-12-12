@@ -44,4 +44,45 @@ When the requester's need is not fully understood, or the user pastes a generic 
 - Always add a **platform question section** when the design uses non-standard compute: EIS standard is EKS (eis-eks, ArgoCD, Istio, shared monitoring); there is no eis module or pipeline for ECS or Lambda. Ask "why ECS / Lambda, can these run as EKS pods?" with a comparison table: fixed cost (EKS control plane $0.10/h = $73/mo, Price List AmazonEKS us-west-2), deploy path (Jenkins jobs vs Helm + ArgoCD), timeouts/streaming, ops load, effort delta. Check first whether the target account has any EKS (GenAI 358594315652 had none: new cluster, or cross-account to an existing one which un-isolates the account).
 - Mark the whole pack DRAFT ("we do not yet fully understand the business need"), include the security/network issues table (before -> fix -> after) and a 90-min meeting agenda.
 - Jira comment: ask for the session on line 1, 4-5 blockers, platform question, attachments as `[^file]` (attach PDF + CSV + improvements PDF + arch PNGs; the artifact is private and Lucid view links are account-restricted, so attachments beat links).
+- **Never gate the build on the pack** (COEXT-111879: session never happened, >1 month blocked, requester left, Sales escalated). In the same comment name only the 2-3 answers that block any build, offer a minimum-safe phase 1 (no long-lived keys, authorizer/WAF, secrets in SM, own VPC, CloudTrail + budget) with the rest deferred, and set a date after which our defaults apply. Raise the cost approval in parallel.
 - PNG/PDF checks: Read on images can be blocked by the 350-line hook; use `pdfinfo` + `pdftotext -layout`.
+
+## Options comparison add-on: gap vs eis modules, cost per option, outside research (COEXT-111879, 2026-12-10)
+Use when the ask becomes "compare current vs target vs EKS variant", "gap vs our modules", "cost for all options".
+1. Component list first (one shared brief file, numbered). Three Haiku workers in parallel: A = eis module per component on `origin/main` (latest tag + file:line; "none" only after a grep across all `eis-*` remotes), B = public Terraform (registry version or provider resource + minimum provider version), C = cost script with `--selftest`, same usage for every option.
+2. Include current-only and variant-only parts (Lambda, ECS, Route 53, ACM, ALB, M2M client, LB controller), else the gap table covers one option only. Add a used-in column per option (Y / - / ? / "if ...") and a "no eis module per option" count.
+3. Cost table: one column per option, plus with / without NAT when the private path is unproven; say which column is today's real state. List weak prices by name.
+4. An EKS variant follows the standard EIS cluster flow (memory `feedback-eks-option-standard-eis-cluster-flow`).
+5. A "not in AWS docs" risk: hand the user a self-contained research prompt (numbered questions, primary sources only, status per answer CONFIRMED / SHOWN IN SAMPLE / NOT FOUND, POC plan). When results come back, one Haiku fetches the load-bearing and the conflicting claims at source (one row per claim, proof sentence, URL) before anything goes into the tables. 12-10: two reports disagreed on a provider version; one was wrong.
+6. Live facts beat the source picture: check the account (VPCs, EKS, peering, DNS of the backend) before drawing "same account / no NAT".
+Lucid mechanics: skill `lucid-aws-architecture-diagram`, section "Options deck grown tab by tab".
+
+## Ticket knowledge pack + as-is Terraform readiness gap list (COEXT-111879, 2026-12-10)
+Use when the ask is "I need to know everything about this ticket" or "what is missing for us to build it as is".
+
+Before anything: read the ticket's memory note (latest section) and `ls ~/.claude/change-runs/jira-routine/<KEY>/`. Earlier dumps (`aws-old/`, `research-*.md`) may already answer "open" questions, and a recorded decision may contradict the ask (say so, ask once).
+
+Knowledge pack (3 Haiku workers in one message, read-only, output `<KEY>/knowledge/`):
+1. Wiki: `confluence-section-publish.py fetch`, each page -> `.md` + `.storage.html`, child pages one level, attachment list. Redact secret values in both files.
+2. Jira: `GET /rest/api/2/issue/<KEY>?expand=renderedFields,names` to a file, all comments + worklogs, download every attachment (`pdftotext` for PDFs), linked tickets to `linked/<KEY>.json`. Attachments named in a comment (flow docs) outrank the comment's own summary.
+3. Local inventory: every file in the ticket folder + matching memory notes -> `local-inventory.md` with a "discrepancies between files" block.
+Then the manager writes one `<KEY>-everything.md`: summary, architecture old vs target, "where the sources disagree" table, per-item table, flows, Q&A status, people, timeline, blockers in order. Mark `[fact]` vs `[my reading]`.
+
+Traps:
+- A worker reported `.md` files that were not on disk afterwards (parallel workers, same folder). `ls` the folder before relying on a report; rebuild from the saved JSON with `jq`. Give each worker its own subfolder or filename prefix.
+- Read hook blocks text over 350 lines: `offset` + `limit: 340`.
+- Old dumps may have values stripped (env names only): good for ports, roles, sizes, not for settings.
+- Wiki pages written by someone who left are intent, not state; code-traced docs and live dumps win.
+
+As-is Terraform gap list (own session when the user asks for one; fresh context, brief = scope line "as-is, Terraform only, rest NOT OURS"):
+- One row per Terraform-managed thing, plus what Terraform must NOT own (things the squads' CI creates) and the outputs it hands over.
+- Per row check: consumer repo on fetched `origin/main`, `eis-*` module on its default branch (input shape, not just "exists"), guard map in `eis-module-guard.sh`, earlier skeleton, live account read-only.
+- Exactly one status per row: READY / MISSING INPUT / MISSING DECISION / MISSING MODULE-CAPABILITY / MISSING ACCESS / NOT OURS (separate table). Each MISSING row: what, who, source file + section, placeholder yes/no.
+- Close with: verdict, counts, "can start now", ordered asks (one line per person), "what was not checked".
+- Manager spot-checks 3-4 module claims with `git -C <module> grep ... origin/HEAD` before repeating them.
+- Expect the largest bucket to be our own module gaps, not requester answers: the first ask goes to the module approver.
+- Name the guard map (`~/.claude/harness/iac/hooks/eis-module-guard.sh`) in the gap brief: "module exists" is not the question, "may this type be written raw / is the module's input shape enough" is. On COEXT-111879 this was the headline (16 of 39 rows). Facts: memory `reference_eis_module_gaps_agentcore_stack.md`.
+- Gap run split that worked (5 Haiku workers, one brief file, about 6 min): A consumer repo on `origin/main`, B module coverage, C old skeleton vs row list, D live account read-only, E ticket source facts. Give workers the fixed row list ("one row per item, NOT CHECKED differs from NO MODULE"), exact commands, one output file each, "record the exact error and continue".
+- One Python generator with rows as data writes both the MD and the artifact HTML, with an assert on row count: counts cannot drift.
+- `publish_files` refuses a file under `~/.claude/change-runs/` ("only files this session is allowed to read can be attached"): copy `index.html` to the scratchpad and publish from there.
+- Worker shell traps: R7 blocks a loop over `$d` repos (use a script with literal `git -C <abs path>`); `git grep -E '\s'` matches nothing (use `[[:space:]]` or `-F`). Check file paths in the brief with `ls` first (I sent `tf-skeleton/`, real path `improve/tf-skeleton/`).

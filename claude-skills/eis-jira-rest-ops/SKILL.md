@@ -49,7 +49,7 @@ Read-only audit; the user transitions and comments. Never trust the ticket's own
 ### Recipe — "write the acceptance criteria and check what is done" for a ticket tree (verified 2026-11-17, COINT-21561 + 6 sub-tasks)
 1. One read-only subagent per ticket, all in one message. Brief: KEY, how to read (`jira-read.py`, `glab api` to file, `git -C <literal path>` after `git fetch`, read `origin/main` with `git show`), the author's closure report as a CLAIM to re-verify, the decision that supersedes old text, output files per key (`<KEY>-audit.md` AC table criterion|status|evidence + `<KEY>-description.txt` full replacement in wiki markup), "FINAL REPLY <300 words".
 2. Status words: DONE / PARTIAL / MISSING / OBSOLETE (with the replacement criterion) / BLOCKED. Separate implemented / reviewed (second person approved) / merged / deployed / verified. Old ticket AC without an AC section: derive them from the plan.
-3. Description text goes to Jira only via a script the USER runs (`! bash apply-descriptions.sh`; R12 denies Jira writes, no escape): `GET /myself` 200 pre-flight, back up each old description once (`jq -r .fields.description`), `jq -n --rawfile d FILE '{fields:{description:$d}}'`, `PUT /issue/KEY` -> 204 (works on COINT), read back, `done/KEY` marker so a re-run skips. Read-back via `jq -r` adds one trailing newline: compare newline-normalised or you get a false "differs" WARN on every ticket.
+3. Description text goes to Jira only via a script the USER runs (`! bash apply-descriptions.sh`; R12 denies Jira writes, no escape): `GET /myself` 200 pre-flight, back up each old description once (`jq -r .fields.description`), `jq -n --rawfile d FILE '{fields:{description:$d}}'`, `PUT /issue/KEY` -> 204 (works on COINT), read back, `done/KEY` marker so a re-run skips. Read-back via `jq -r` adds one trailing newline: compare newline-normalised or you get a false "differs" WARN on every ticket. Exact fix: read back with `jq -j` (no added newline; Jira keeps the file's own trailing newline). Hit again 2026-12-10 on COINT-21943 because the script was written without opening this skill: load this skill BEFORE writing any Jira update script.
 4. `jira-read.py` truncates the description at 3000 chars: use a GET-only helper for the full text. Agents cannot verify live state without an AWS profile/kube context for the account: tell them to say what they did not verify. Replacing a description drops old text: keep the attachments, keep the backups.
 
 ### Recipe — bulk "which of my tickets can we close?" (verified 2026-09-28, 12 tickets)
@@ -80,6 +80,8 @@ Use when the user pastes their "Assigned to Me" list.
 - **Attachment** requires `X-Atlassian-Token: no-check` and multipart `file=`. Set filename: `-F "file=@/path;filename=nice-name.md;type=text/markdown"`. Reference it in a comment with `[^nice-name.md]`.
 - **Timesheet reconciliation recipe (verified 2026-06-12):** the Salesforce PSA timesheet (Time Entry grid) is fed FROM Jira worklogs by "Integration User" sync — fix hours in Jira, never in PSA. To find which issue holds a misplaced day's hours: JQL `worklogAuthor = currentUser() AND worklogDate = <day>`, then list each candidate issue's worklogs and match `timeSpent` + `started`. PSA "Actual Hours" lags until next sync run. Timesheet target: 8h per working day Mon–Fri, zero on weekends.
 
+- **"Can we close KEY?" = the ticket's AC table, not the plan rows.** GET `fields=description,subtasks,status`, list every AC + "Open items" row with live evidence; for any "reviewed by a second person" AC check `/merge_requests/<iid>/approvals` (merged != approved). Report plan rows and Jira ACs separately; people-gated ACs need a waiver or a move, said explicitly. (COINT-21581 12-09: rows DONE, ACs 6/8/9/10 still open)
+
 ## Working examples
 ```bash
 # transition (discover id first)
@@ -101,6 +103,29 @@ curl -s -X POST -H "Authorization: Bearer $JIRA_TOKEN" -H "X-Atlassian-Token: no
   -F "file=@/path/plan.md;filename=plan.md;type=text/markdown" \
   "https://jira.eisgroup.com/rest/api/2/issue/GENESIS-427822/attachments"
 ```
+
+## Close with waivers in one user command (COINT-21582, 2026-12-10)
+- One `run.sh`: (1) sub-task create script with `created_key` marker (parent, issuetype 5, customfield_18240 {"id":"82411"}, assignee eramadan); (2) a live check decides any uncertain AC row at run time (value -> DONE + evidence, not-found -> WAIVED, other error -> exit, close nothing); (3) sed placeholders fill `description-after.tmpl` / `comment.tmpl`, dry-render first, `grep -c '@'` = 0; (4) GET + save description-before.txt, PUT description (204), marker; (5) `close-2026-12-10/close.sh KEY` (comment 201, transition 2 + resolution 25, idempotent markers, keys as args).
+- Transition 2 Close Issue is offered from Open too: GET /transitions, don't assume In Progress first.
+- Rewrite a stale AC table against fetched origin/main + GitLab API (approvals per MR), not memory.
+- `close.sh` alone fails if the comment file was not rendered by run.sh first (jq "Could not open"): run run.sh.
+- Files: `~/.claude/change-runs/jira-routine/COINT-21582/close/`.
+
+## Plan artifact -> ticket (COINT-21943, 2026-12-10)
+Ask: "plan in points as an artifact so we can track it", then "attach md and pdf, update the task".
+Steps 1-2 are now skill `jira-plan-tracker-artifact` (plan.json + `build.js`, checkbox per point, page saves ticks itself; rows are JSON objects in the `plan-data` block, not a JS array). Steps 3-6 below still apply.
+1. Haiku reader: ticket JSON (`?expand=renderedFields`) + parent + memory grep -> fact sheet. AC live in the description, not a field.
+2. Tracker page: rows in one JS array (`[id, point, evidence, owner, status]` per phase), AC table mapping AC -> point ids, decisions, risks marked "not verified". Publish with `publish_files`; statuses change by editing the array + republish.
+3. md: Haiku script parses the array out of the HTML (no retyping), check row count == array count.
+4. pdf: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --no-pdf-header-footer --virtual-time-budget=5000 --print-to-pdf=OUT "file://.../plan.html"`; check `pdftotext` finds a JS-rendered string, `sips -s format png` page 1 and Read it. Prints light theme, fallback fonts.
+5. Description: keep the ticket's own sections verbatim, add "Plan points" column to the AC table, phase table, decisions, risks. Tracker link without the `?sk=` share key.
+6. One user-run script (example `iac/docs/COINT-21943/jira-update.sh`): files-exist check, GET before, backup old description once, attach only if filename not already there, PUT description, read back with `jq -j`.
+
+Traps and the short variant (COINT-21944, 2026-12-10):
+- **md from `plan.json`:** with the tracker skill the md comes straight from `docs/KEY/plan.json` (no HTML parsing), valid only while `get_artifact` still shows the version you published (no ticks since). `iac/package.json` has `"type": "module"`: a node script under `iac/` with `require` fails ("require is not defined in ES module scope"). Write ESM imports or name it `.cjs`. Example `iac/docs/COINT-21944/make-md.js` (exits non-zero unless rows == 33).
+- **pdf clips on the right at the default Letter size** (evidence column cut mid-word). Print a copy, never the published `index.html`: `perl -pe 's{</head>}{<style>\@page{size:A3 landscape;margin:10mm}</style></head>}' index.html > print.html`, then the Chrome command on `print.html`. Do NOT add `overflow-wrap:anywhere` on cells: the `#` and Owner columns then break one character per line. Always Read page 1 as PNG; `pdftotext` finding the strings does not show clipping.
+- **Attach + comment only** (no description change): `iac/docs/COINT-21944/jira-update.sh` = `/myself` 200 pre-flight, `jira-attach-once.sh KEY md pdf`, comment from `comment.txt` via `jq -n --rawfile`, `done.comment` marker holds the comment id, read-back to `after.json`. Re-run proven clean (SKIP, SKIP, skip). After the user runs it, check `after.json` with jq (sizes, last comment body), do not trust the 200/201 lines alone.
+- **Tracker link is private:** `get_artifact` shows `link_fails_for: everyone but the user` until the user shares the page. Say so in the hand-back when the comment carries the link.
 
 ## Learnings — axajp (2026-06)
 - **ROUTING — Vault work goes to COEXT, not GENESIS.** Client-env Vault requests (access grants, approle creation, secret/path seeding, policy changes on `secret2/data/<proj>/*`) must be filed as **COEXT** Tasks. The Vault owner (Olha Isachenko = `oisachenko`) explicitly asked on GENESIS-431673 *"please create COEXT in future"* — GENESIS (Observability & Containers) is the wrong queue. Use the COEXT field shape below + `Related`→parent env ticket + FAO the Vault owner. (Likewise: AD/IdC groups → EISHELP; module/template reviews → Markuss.)
@@ -128,3 +153,9 @@ the `GET /myself` pre-flight is not 200 — so an off-VPN 302 can never leave a 
 ```bash
 zsh -lic '~/.claude/scripts/jira-log-day.sh 2026-08-27 COEXT-107164:5:"observascope objstore secret" GENESIS-429534:3'
 ```
+
+## Sub-task create script, verified (COINT-21950, 2026-12-11)
+User-run `create-ticket.sh` worked first try on COINT: `/myself` pre-flight, `created_key` marker (re-run skips), payload via `jq -n --rawfile d description.txt` with `project`, `parent`, `issuetype:{id:"5"}`, `assignee:{name:"eramadan"}`, `customfield_18240:{id:"82411"}`. Template: `~/gitwork/iac/docs/COINT-21561-upper-components-discovery/create-ticket.sh`. Read the ticket back after (not done that run).
+
+## Retitle + rewrite several tickets, user-run script (COINT-21943/44/50, 2026-12-11)
+Two rounds, both worked first run (`docs/COINT-21561-upper-baseline-plan-2026-12-11/update-tickets.sh`, `update-tickets-r2.sh`). Pattern: per key keep `KEY.before.txt` (live description at draft time), `KEY.after.txt`, `KEY.title`. Script: `/myself` pre-flight, default dry run (counts of added/replaced lines, `--apply` to write), per ticket GET `fields=summary,description`, compare live with the expected previous text (`tr -d '\r'`) and SKIP with a diff if someone edited, save live title + description as rollback files, `jq -n --rawfile s title --rawfile d after '{fields:{summary:$s,description:$d}}'` PUT, read back with `jq -j` and compare both fields. Round 2 accepts "live == round-1 after OR round-2 after" so a re-run is idempotent. Claude may run the dry run (reads only); the `--apply` is the user's. Draft descriptions from the live tracker, not from the Jira text (see skill `jira-plan-tracker-artifact`, "Restructuring a ticket").
