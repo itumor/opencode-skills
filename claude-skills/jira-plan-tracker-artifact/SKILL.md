@@ -43,6 +43,8 @@ A Bash command that names `jira-comment.txt` can be denied by R12: read the file
 2. Small change (status, evidence, one new point): `edit_version` with `base_version` from step 1. Each row is one line of JSON, so `old_text` = that whole line. Pass `shared_live` when `read` is not `owner`. Also bump `"updated"`.
 3. Restructure (new phase, many rows): copy the `plan-data` block from step 1 into `docs/KEY/plan.json`, edit, build, republish with `slug` + `base_version`.
 4. Conflict on publish = the user ticked meanwhile. Read again, redo the edit on the new state.
+5. No local `plan.json` (page restructured in an earlier session): do not rebuild one. `edit_version` straight on the live page; `old_text` may be a unique part of a row from `"out":"` to the closing `}` (rows with the same placeholder `out` need the status and owner in the anchor). Many rows in one call is fine (40 edits, COINT-21943 12-14). Each later call takes the `version` the previous one returned.
+6. User drops a whole phase: every row `DROPPED` with `out: "Dropped <date> (your decision)"` plus what stays undone; the AC keeps its `points` and gets `status: "DROPPED"` + `note`; matching decision row and `notInScope` updated in the same call.
 
 Never edit `index.html` by hand and never rebuild from an old local `plan.json`: both erase ticks.
 

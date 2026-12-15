@@ -9,7 +9,7 @@ AI wrote it, Ebrahim owns it. Scanners, CI and PR-Agent check rules; they do not
 whether the change is the right one. That judgment is his, and Claude cannot do it for him.
 Claude's job: make the diff small, show where judgment is needed, then wait.
 
-**No reviewer is assigned and no MR is undrafted until Ebrahim replies `reviewed`.**
+**No reviewer is assigned until Ebrahim replies `reviewed`. MRs are never opened as Draft.**
 A hurry, "looks good", or green scanners are not that reply.
 
 ## Steps
@@ -37,7 +37,7 @@ A hurry, "looks good", or green scanners are not that reply.
    AI guessed:    <values or assumptions with no evidence: account IDs, names, defaults> | none
    ```
 5. **Stop.** Ask: `Read the diff and the sheet. Reply "reviewed" or tell me what to change.`
-6. **After `reviewed`:** open or undraft the MR (description: skill `terse-mr-descriptions`),
+6. **After `reviewed`:** open the MR if not open yet (normal, never Draft) and assign the reviewer (description: skill `terse-mr-descriptions`),
    add `Self-review: author read full diff. Tested: <cmds>.` Write that line only after his reply.
 
 ## Before the diff: is the branch base right?
@@ -61,23 +61,21 @@ A hurry, "looks good", or green scanners are not that reply.
 
 ## If the repo has `atlantis.yaml`
 
-**Check first that this Atlantis plans drafts.** On `vending-test/terraform` !8 (bot `pnt_terraform_build`,
-2026-11-12) a `Draft:` MR got no autoplan; the plan came within a minute of removing the prefix. If no plan
-note or `atlantis/plan` status shows up after ~2 minutes: remove `Draft:`, keep **no reviewer**, read the plan,
-and assign the reviewer only after `reviewed`. The gate is the missing reviewer, not the Draft flag.
-
-The plan is evidence for the review. Open the MR as **Draft, no reviewer**, let Atlantis plan,
-put the plan summary (add / change / destroy, anything unexpected) on the sheet under `Tests`.
-The gate then sits before undraft and reviewer assignment.
+**Never open a Draft MR (user rule 2026-12-14: "it should not be a draft. Just make a merge request").**
+Open a normal MR with **no reviewer**. The gate is the missing reviewer, not the Draft flag. Draft also breaks
+Atlantis: `pnt_terraform_build` does not autoplan Drafts (vending-test !8 2026-11-12, !31/!32 2026-12-14: every
+Draft plan was a manual comment; marking ready seconds before auto-merge raced the merge and left a red
+`atlantis/plan` "No configuration files"). Let Atlantis autoplan, put the plan summary (add / change / destroy,
+anything unexpected) on the sheet under `Tests`. The gate sits before reviewer assignment.
 
 ## If he is short on time
 
-Give the sheet anyway and say: `2 minutes to read. MR stays draft / unopened until "reviewed".`
+Give the sheet anyway and say: `2 minutes to read. MR stays without a reviewer / unopened until "reviewed".`
 Then stop. The MR waiting an hour costs less than a reviewer finding what he did not read.
 
-"Give me the MR" after the sheet, without `reviewed` (2026-11-24, pto-reference/ansible !13): open it as
-**Draft, no reviewer**, also in a repo without Atlantis, and say the gate now sits at undraft. He may merge
-the draft himself; that is his act. Verify `state: merged` by API, then carry on. No self-review line was
+"Give me the MR" after the sheet, without `reviewed` (2026-11-24, pto-reference/ansible !13): open it as a
+normal MR with **no reviewer** (never Draft, rule 2026-12-14), also in a repo without Atlantis, and say the gate now
+sits at reviewer assignment. He may merge it himself; that is his act. Verify `state: merged` by API, then carry on. No self-review line was
 written on that MR, and none is added after the fact.
 
 ## Not a review

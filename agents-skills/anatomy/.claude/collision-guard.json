@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "gen": 1,
+  "files": {
+    "/private/tmp/claude-502/s/128400518520/scratchpad/client-anatomy/build.mjs": {
+      "path": "/private/tmp/claude-502/s/128400518520/scratchpad/client-anatomy/build.mjs",
+      "session": "a0a9f68f-8294-47fc-9f11-97aa630ad5bf",
+      "agent": "main",
+      "modifiedAt": "2026-12-12T23:42:49.378Z",
+      "leaseExpiresAt": "2026-12-13T00:12:49.378Z"
+    }
+  },
+  "sessions": {
+    "a0a9f68f-8294-47fc-9f11-97aa630ad5bf": {
+      "lastSeen": "2026-12-12T23:42:49.378Z"
+    }
+  }
+}
