@@ -46,6 +46,12 @@ Ask:      <the decision or resource needed, and by when>
 Under the text, add `If asked:` with up to 5 one-line facts (root cause, MR links, cost
 detail, alternatives, rollback). He keeps these in his pocket; they are not read out.
 
+## Output contract (every status update)
+
+- Line 1 starts with the state: `Done:`, `Blocked:` or `Not ready:`, then one plain fact. Never a background line, never a ticket key first.
+- Jira: `Blocker:` bullet whenever a blocker exists, `Blocker: none` otherwise. `Next:` bullet every time, with the action and owner.
+- Technical detail (hosts, IPs, IDs, MR numbers, versions, tool names) only inside one link or `code span`, unless the listener asked for detail.
+
 ## Output
 
 1. The text in one fenced block, ready to paste or say.

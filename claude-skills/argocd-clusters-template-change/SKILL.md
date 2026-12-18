@@ -233,6 +233,7 @@ Plus `observascope-logging.storage.aws` (the chart does not render without it) a
 - Layer 3 shortcut used here: render every live cluster's answers at `origin/main` and at the branch (`--vcs-ref <sha>` / `--vcs-ref HEAD`), diff the two renders. Only the intended lines may appear.
 - `ci/mock-test.sh` has a self-hosted `eu-west-3` scenario; a self-hosted render must contain no `nexus` and no `us-west-2`.
 - `self-hosted/` (open in !22 as of 2026-11-12): `seed-cluster-repo.sh` + `repo-template/` for the per-cluster CodeCommit repo; outside `_subdirectory`, never rendered into a values tree. Its checks: `bash self-hosted/ci-test.sh`.
+- Self-hosted repo `iac/argocd/template/self-hosted` (since v1.4.0, 2026-12-15): `copy-image-to-ecr.sh` copies an EIS image (default `gen-dashboard-app`) Nexus -> the upper account's own ECR from the laptop, BEFORE the first seed. `--dry-run` first; `--tag <X.Y.Z>` = the tag the hub pins (`components/gen-dashboard/values.yaml` `image.tag`), default = highest X.Y.Z on Nexus. Same image under the tag = skip; imagetools wraps single-arch images in a list, so the check compares child manifests. Its `--selftest` runs in `ci-test.sh`; the CI job needs `jq` (apt line).
 - `gitlab-ci-local` must run from a plain clone, not from a worktree.
 
 ## Conventions

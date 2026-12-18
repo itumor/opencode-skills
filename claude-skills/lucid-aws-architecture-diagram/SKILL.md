@@ -162,3 +162,23 @@ Use when the ask is "add a page / option to this Lucid doc" or "update the compa
 - "Page unchanged" proof = look at the PNG. Two exports of the same page differ in bytes; same file size is not identity (a worker reported "identical", `cmp` said differ).
 - `lucid_export_document_as_PNG` has no target path: copy from the tool-results dir.
 - Colour words reused across tables: REMOVE / OPEN #f8d7d2, REPLACE / REBUILD #fbe9c6, KEEP / NEW / COVERED #ddf0da, header #232f3e white bold 9pt.
+
+## Install-order + manifest + proof deck, 3 pages (verified 2026-12-16, doc 21dba23a, COINT-21944)
+- Example generator `gen_baseline_install_order_example.py` (imports `lucid_base.py`): page 1 = three coloured `rectangleContainer` zones left to right (EKS add-on / Terraform / Argo CD) with icon + caption nodes and one "then" arrow between zones, rule box below; page 2 = box flow (manifest -> generator -> two list boxes via elbow lines, CI box, seed box -> CodeCommit icon -> Argo icon); page 3 = proof `table` with the channel column filled per channel colour + "Not proven" box. 20 KB, clean on the first create.
+- Icons used (all 200 image/png): istio, argo, kubernetes (CNCF artwork), ESO logo, dashboard-icons `grafana`, `logstash`, `opensearch`, `terraform`, `gitlab`, k8s `deploy-128`; AWS `ArchAWSCodeCommitAWS2024`, ALB, EKS.
+- The Haiku builder retyped the spec instead of passing it verbatim (1 byte of whitespace differed) despite the brief: harmless here, but always judge by the PNG export, never by the builder's report.
+- Preflight `containment` error on a caption wider than its zone and `duplicate-label` ("then" x2) were cosmetic in the PNG.
+- PDF: HTML with A4 landscape `@page`, summary + AC table on page 1, one PNG per page (`.pb` page break), headless Chrome `--print-to-pdf --no-pdf-header-footer`; check with `pdftoppm -r 40` + Read `limit: 1`.
+
+## Archify diagrams -> Lucid, 8 pages (verified 2026-12-16, docs 0826bb3b + 60b8a169, COINT-21561)
+- Generator `gen_lucid_from_archify_example.py` (`--selftest`, `--pages=0,1,2`): reads each Archify `candidate.json` + its exported light SVG (node `<g id="node-ID"><rect x y w h>`, frames `data-graph-role="structural-frame"`, edges `data-edge-key ... data-composition-points`). Keeps the Archify layout x1.5; node = rect + text + icon (AWS namedShape or image), edge = line with pinned endpoints. Edge regex must allow extra attrs (`data-edge-id`) between key and points, or repo pages get 0 lines.
+- Icon pick order: LABEL regex first, then Archify `brand`, then sublabel/id. Sublabel-first turned "AWS LB Controller (helm ...)" into Helm and "Helm over SSM tunnel" into SSM. Atlantis hero.png is a wide picture: use terraform logo.
+- 178 KB / 8 pages does NOT go in one create: split by page size into two docs (~80 + ~98 KB). Haiku refused 80 KB verbatim ("risk of corruption"); a Haiku that tried 98 KB hit a JSON syntax error then succeeded on retry. Use a Sonnet builder for >60 KB specs (1 call each, ~4-5 min). Brief file: `.archify/lucid/builder-brief.md` pattern (chunks of 15000 with `cut -c`).
+- Preflight `shape-clearance` x50 (icon/text on own box) is noise for this layout.
+- Line labels on boxes / on other labels: `fix_line_labels_example.js` per doc: `validateCanvas(lineTextOverlapsBlock)` -> for each line `skills.lines.setTextStyle(bg white)` + try `setTextPosition` locations 0.5/0.3/0.7/0.2/0.8/0.12/0.88, keep first clean. Fixed 18 of 23. `basecanvasediting.setText(line,'')` did NOT clear a line label here; `skills.lines.removeText(id, textAreaName)` did.
+- Docker dashboard-icon renders as a black square on white: pick another icon for "public registries".
+
+## MSK options deck, 6 pages (verified 2026-12-16, doc 2ae1d5e4, COEXT-113611)
+- Generator `gen_msk_options_deck_example.py`: situation page (3 env zones + fact boxes), one page per option (zone + icon row + three boxes: impact / risk / first step), comparison `table` + step flow + question boxes. 35 KB, one Haiku create (3 `cut -c` chunks), clean after small fixes.
+- MSK class: `ArchAmazonManagedStreamingforApacheKafkaAWS2024` (library `aws-2024/analytics`). MirrorMaker / app workloads: k8s `pod-128` / `deploy-128` images.
+- Fixes needed: zone width 1100 put the col-4 icon on the border (use 1360); zone height must clear the row-2 caption (y + 560); vertical arrows from an icon run through its caption: `editLineEndpoint` from = `<id>t` (0.5, 1). Import ids (p1..p6, p1_L1) are kept, so fix by script.

@@ -40,6 +40,14 @@ Next action: <what you are doing>
 Next update: <date/time or "after ticket resolved">
 ```
 
+## Output contract (every status update)
+
+1. Line 1 = the state, one of `Done:`, `Blocked:`, `Not ready:`, then one plain fact. No greeting, no "Background", no ticket key or ID first.
+2. Max 5 lines that start with a label or a bullet.
+3. `Blocker:` line whenever something blocks it, naming the owner. Write `Blocker: none` otherwise.
+4. `Next:` line every time: the action, then the owner or date.
+5. Plain words only. No hostnames, IPs, MR numbers (`!297`), resource IDs, version numbers, or tool and CLI names (kubectl, helm, EKS, pods, IRSA, NAT, WAF). Put them inside one link or `code span`, or leave them out unless he asks for detail.
+
 ## Examples (before = rambling, after = engineer)
 
 **Q: "where is the dockerhub user coming from?"** (you don't know yet)

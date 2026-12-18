@@ -223,6 +223,8 @@ Atlantis role), switching to `aws0<code>atlantis01` only after the toolchain Atl
 - Non-`us-west-2` region + region absent from the two region-code maps → StackSet
   `Unable to get mapping for RegionCodes::<region>::code` + misnamed state bucket (see §4a).
 
+- EIS-built images (Nexus, e.g. gen-dashboard-app) are not reachable from a new account by default: no Nexus pull secret, no TGW. Standard way since 2026-12-15: `copy-image-to-ecr.sh` in `iac/argocd/template/self-hosted` (v1.4.0, README "Before the first seed"), run from the laptop after Terraform created the ECR repo. NOT a vending step: vending runs before TF and refuses Upper provisioning (account-vending !12 closed for that reason).
+
 ## Wiki docs for Step 1 (checked 2026-11-09)
 Live pages: draft 928030111 (COINT-21710, personal space), old "Step 1: Account Vending" 853151167 (legacy two-script flow, wrong now), Workflow 851742375, Step 2 853151174. Publish = replace 853151167 in place. Before publishing check: (1) Step 2 `role_default` must equal vending `ROLE_DEFAULT` (default `aws0iacdeveks01-atlantis`, a later change is blocked by the guard); (2) Lower and Upper accounts need different project codes (global bucket name `aws{region}{code}tfstate`, dry-run to prove); (3) Workflow page: only the management account can run Step 1, `eu-west-1` = `aws01`; (4) latest tag/date from `git ls-remote --tags origin`; (5) `find_existing_account` matches by name only. Read collapsed wiki sections via `plugins/viewstorage/viewpagestorage.action?pageId=<id>`. Details: memory `vending-wiki-step1-doc-review-2026-11-09`.
 

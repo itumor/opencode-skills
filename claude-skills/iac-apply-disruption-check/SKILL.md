@@ -55,6 +55,12 @@ Version upgrades: 3.x reachable only from 2.19 (`get-compatible-versions`), so 2
 - **EKS node group** version/AMI/launch template/`force_*_upgrade` => rolling node replacement (**BLIP** per pod; PDBs can stall with PodEvictionFailure) ([[eks_nodegroup_podeviction_failure]]).
 - **RDS** instance class / engine / static parameter change (`apply_method=pending-reboot`) => reboot or failover (**BLIP** Multi-AZ, **OUTAGE** single-AZ); `apply_immediately=false` defers to the maintenance window ([[rds_parameter_apply_method_convergence]], skill `eis-rds-postgres-extension`).
 - Any stateful `-/+` (RDS, S3 with data, EFS, OpenSearch domain) => data-loss class, not just downtime. Stop and escalate.
+- **Argo CD chart / image bump (no Atlantis; merge = rollout)** — proven 2026-12-16 on argocd !693/!694 (cluster-autoscaler):
+  - Pod restarts only if the **pod template** changes. Check live: `kubectl get deploy <d> -o jsonpath='{.spec.template.metadata.labels}'`. No `helm.sh/chart` there + rendered container image/command/env identical before/after => chart bump = **NONE** (only Deployment metadata + RBAC change).
+  - Image tag bump = one restart per replica (RollingUpdate). Single-replica controller (autoscaler, LBC) = **BLIP of that controller only**, workloads untouched.
+  - RBAC removals: prove the running binary/provider never uses the verb (e.g. `nodes` create/delete is kwok/huaweicloud only; `cloudProvider: aws` scales via ASG).
+  - Blast radius = every cluster folder the appset generates, **all at once** (`all-components-appset.yaml` has no `spec.strategy`; pref-dev excluded = playground). Say so in the handback.
+  - Evidence for "proven on playground": live pref-dev image/chart label + controller logs with 0 `AccessDenied` / `is forbidden` (exclude `scaleDownForbidden`).
 
 ## Window note template (user posts; caveman full)
 ```

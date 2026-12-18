@@ -57,6 +57,12 @@ opensearch_enable_audit_logs       = false     # AUDIT_LOGS REQUIRES FGAC — le
 `ES_APPLICATION_LOGS` has **no toggle** — the module always publishes it, so expect one
 CloudWatch log group plus a log-resource-policy even when you asked for no logging.
 
+**Burstable data nodes (t2/t3): pin v1.4.2 or later.** T2/T3 do not support Auto-Tune (AWS
+"Supported instance types"); the upstream module defaults it to ENABLED and v1.4.1 and older
+had no input for it. v1.4.2 sets DISABLED for `^t[23]\.` and leaves other types unchanged.
+Check the plan shows `auto_tune_options.desired_state = "DISABLED"`. Cheapest test domain:
+1 x t3.small.search + 10 GB gp3 = ~$27.50/mo us-west-2. See [[eis-opensearch-t3-autotune-v142]].
+
 ## 3. The access-policy pattern worth copying
 
 Do **not** hardcode workload role ARNs in the domain policy. Grant to a role-name *pattern*:
@@ -166,6 +172,12 @@ offered, say so on the ticket rather than quietly shipping a different one.
 triggers the SLR's async creation; simply re-run. Everything else in the apply already
 landed. Details: [[opensearch-vpc-domain-provisioning-gotchas]].
 
+`create_service_linked_role = true` does not avoid it: the SLR is created ~2 s before
+CreateDomain in the same apply and still fails (vending-test !38, 2026-12-15). Atlantis needs a
+new plan before the re-apply (planfile is stale). Meanwhile the MR is applied-but-unmerged:
+keep the lock, and check `merge_when_pipeline_succeeds` — a successful re-apply on the same
+head merges at once. See [[opensearch-first-apply-slr-same-apply-race]].
+
 ## 8. Prove it end to end — both directions
 
 A signed request returning 200 is only half the test.
@@ -181,6 +193,19 @@ request must return **200**, and the same request **unsigned must return 403**. 
 unsigned call succeeds, the access policy is open and the design has failed. Run the negative
 case using the node's own instance role — a principal that exists but does not match the
 ArnLike pattern — which proves the condition is doing the work, not merely that signing works.
+
+Logstash variant (proven 2026-12-15, vndt): output `auth_type => { type => 'aws_iam' region => '<r>' }`,
+SA annotated with the IRSA role, no secret. Proof without exec or port-forward: Logstash node
+stats through the API-server proxy (`documents.successes >= 1`, `non_retryable_failures = 0`,
+`bulk_requests.responses` only 200) + CloudWatch `SearchableDocuments > 0`. Script:
+`~/.claude/change-runs/jira-routine/COINT-21950/followups/logstash-opensearch/phase3/COINT-21950-logstash-e2e.sh`.
+Hub chart `components/logstash` 0.1.0 needs `optional: true` on the OPENSEARCH_USER/PASSWORD
+secretKeyRef when no ExternalSecret is used. See [[logstash-opensearch-aws-iam-irsa-proven]].
+Index-level read from a laptop needs a SECOND SSM port-forward, separate from the EKS API
+tunnel: `AWS-StartPortForwardingSessionToRemoteHost` to the domain's VPC endpoint host, port
+443 -> local 9443, in its own terminal tab (it blocks). Without it the query row fails with
+"tunnel not open", which says nothing about the domain. CloudWatch `SearchableDocuments` lags
+the live count by several minutes; node-stats `documents.successes` is the live signal.
 
 ## 9. Hand off
 

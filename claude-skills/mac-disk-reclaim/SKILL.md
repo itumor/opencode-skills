@@ -70,3 +70,18 @@ Worked scripts from 2026-12-01 are in `examples/` (`prune_deps.sh`, `prune_deps_
 ## Hand-back
 
 Table: step, result, GB freed (measured). Then: what was skipped and why, the rollback path (manifest file and rebuild commands), what to check on next use, and what is still open for the user's decision.
+
+## Run log 2026-12-15 (9.7 -> 43 GB free, Docker.raw 71 -> 62 GB)
+
+Done, all user-approved: apps DeepSeek Harness, LibreOffice, DBeaver, Windows App, Muse, Zoom; caches `~/.cache/kimchi`, `~/.cache/codex-runtimes`, `~/Library/Caches/copilot`; Docker paperclip container+image (12 GB)+smoke_data volume, volume `single-node_wazuh_queue` (13.8 GB), untagged `alpine/k8s` x2, untagged `aws-cli`, `pre-commit-terraform:v1.103.0`. Manifest was in the session scratchpad (digests: re-pull from the registry).
+Still open: `npm cache clean --force` (6.8 GB), anonymous Docker volumes (~6.5 GB, look inside first), volume `harnessrouter` (7.6 GB, unknown), Codex cache (0.6 GB, held open by ChatGPT.app), gitwork `node_modules`/`.terraform` (21 GB, use dry-run script).
+
+Lessons:
+- Root-owned apps (`Windows App.app`, `zoom.us.app`) fail halfway under plain `rm -rf` and leave a broken app. `ls -ld` the owner first; if root, hand the user `sudo rm -rf "<app>"` for their terminal tab.
+- `kMDItemLastUsedDate` null means no launch record, not unused. Apps here were all added after Oct, so "long unused" is weeks, not months. Ask before deleting each.
+- Stale login items (Podman Desktop with no app installed) go via `osascript -e 'tell application "System Events" to delete login item "<name>"'`.
+- `lsof +D <cache>` before deleting: `~/Library/Caches/Codex` is held by ChatGPT.app. Do not delete `~/.cache/qmd` (qmd MCP index).
+- `docker rmi <id>` without `-f` is a safe gate: it refused the `kindest/node` `<none>` image used by the running kind cluster.
+- Docker volume groups to ask about: named data volumes (wazuh, harnessrouter) vs 64-hex anonymous ones. Never `docker prune`.
+- Mac load: Claude app itself and Kandji MDM agent dominate CPU; RAM was fine (62% free). Login items matter more than apps for speed.
+- User wants the report as an artifact (page with bars/tables), minimal talk, voice-call driven.
