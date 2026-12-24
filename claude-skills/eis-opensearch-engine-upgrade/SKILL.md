@@ -33,6 +33,8 @@ Disruption: **BLIP** (blue/green; Dashboards may be unavailable; single node/no 
 3. `~/.claude/scripts/ci-local-scratch.sh <worktree> <branch> <new-scratch-dir>` (terraform_validate/tflint/checkov fail locally from missing job token; real CI on main is the baseline). User pushes; harness pre-push guard blocks Claude pushes (100s budget; env prefix useless).
 4. `glab api --method POST .../merge_requests -H "Content-Type: application/json" --input mr.json` with `reviewer_ids:[861]`. **MR title becomes the squash commit subject — it must pass lint**, else main CI goes red (!112 happened).
 5. `~/.claude/scripts/atlantis-wait-plan.sh` → expect `0 add, 1 change, 0 destroy` (`~ engine_version`). Share plan also showed `aws_opensearch_domain_policy ... (known after apply)` with identical content: artifact, dynamic.
+   - Share (upper) untargeted plan may carry unrelated drift (12-17: `aws_inspector2_enabler` drops ECR, CyberArk `sca_target` role 43200->3600 → `0/4/0`). Plan targeted: `atlantis-upper plan -p upper-share-services -- -target=module.opensearch` → `0/2/0` (version + same-content policy). Write the real counts + "apply targeted only" in the MR description; any push re-autoplans untargeted.
+   - `atlantis-upper ...` comments also hit the lower bot (`pnt_terraform_build`): "no project with name 'upper-share-services'" → `atlantis/plan` status failed, pipeline failed. Clear with a plain `atlantis plan` comment (lower runs 0 projects, goes green; upper plan untouched).
 6. User: `atlantis apply -p <project>`. Monitor: `~/.claude/scripts/os-wait-upgrade.sh D PROFILE REGION OpenSearch_X.Y` in background (UAT hop 34 min, share 29 min). A hop 2 MR is a NEW MR after hop 1 merged (squash). Merge promptly: Atlantis lock stays until merge, and the next MR's base must contain applied changes or its plan reverts them.
 
 ## 4. Verify (cite output)
@@ -42,6 +44,13 @@ Disruption: **BLIP** (blue/green; Dashboards may be unavailable; single node/no 
 - AWS flipped `AdvancedOptions.override_main_response_version` false → true on both domains; root `GET /` then reports `7.10.2`. Not in TF, no drift; shipper unaffected.
 - Multi-AZ upgrade: `ClusterStatus.red` = 1 for ~5-10 min mid-upgrade (primary relocation), green after. Empty domain = no impact.
 - Atlantis log lines `ephemeral.* Opening.../Closing...` (fivetran_hybrid, sftp secret) are normal noise, not errors; the real error is the last `Error:` line.
+
+## 5b. Learned on 3.7 -> 3.9 (CAA, 2026-12-17, COEXT-113504)
+- Check-only needs `es:UpgradeDomain`: ReadOnly SSO is denied and the prod-guard blocks a shell-var profile. Hand the user the literal command with the admin profile; read `get-upgrade-history` yourself with ReadOnly.
+- Read the FULL autoplan for carried drift (on CAA share: Inspector drops ECR, CyberArk session 12h->1h). Unrelated drift -> targeted plan `atlantis[-upper] plan -p <proj> -- -target=module.opensearch`, re-run it right before apply, no push in between (push = full autoplan).
+- `aws_opensearch_domain_policy` "known after apply" on module domains = data-source read deferred by the domain change; content identical, not a real change.
+- Log-flow proof without creds: CloudWatch `SearchableDocuments`/`IndexingRate` 5-min max across the cutover; compare health with the `ClusterStatus.yellow` history (single-node = Yellow baseline).
+- Window message that got a same-day yes for UAT: size, single-node blip, "logs only, no app impact", no cost change, MR link. Prod-carrying domain gets its own window.
 
 ## 6. After the upgrade
 Apply the in-domain runbook (share: `docs/terraform/custom/opensearch-stage.md` steps 2-5, idempotent, as master role) on the new version once. Patterns there were stage-only after the share move (no prod pattern/role).

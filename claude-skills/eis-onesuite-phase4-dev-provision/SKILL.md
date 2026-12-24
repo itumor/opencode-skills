@@ -115,6 +115,9 @@ After `lower-dev-services` applies, pull from `outputs.tf` (`AWS_PROFILE=axajp t
 6. All Phase-6 outputs captured and non-empty (`eks_irsa` map has the 4 IRSA keys).
 
 ## Gotchas (quick list)
+- **`lower-dev-services` plan errors on a new account** (aecs, 2026-12-22):
+  - `no matching EC2 VPC / Route 53 Hosted Zone / Managed Prefix List` + `element() ... empty list`: the plan ran before `lower-dev-core` was applied (`atlantis plan` without `-p` plans all five at once). Compare plan and apply times; no code fix, re-plan with `atlantis plan -p lower-dev-services` (the bare project name without `-p` is rejected).
+  - `aws_eks_access_entry.this["cicd-team"]` `principal_arn is required`: SSO role `AWSReservedSSO_CICDSupportAccess_*` is missing in the account. Only shows after the errors above clear. Check it before the first plan; grant per skill `eis-account-vending`.
 - Development `/23` auto-subnet calc is FINE (only the **Shared `/23`** in Phase 2 needed `intra_auto_calculate:false`).
 - Drop CAA's Fivetran/Redshift/Glue/SFTP + portal S3 buckets — POC scope is lean.
 - `eis-ec2 >= v2.2.1` (root volume encryption); doesn't directly apply to dev/services but keep the fleet pin consistent.

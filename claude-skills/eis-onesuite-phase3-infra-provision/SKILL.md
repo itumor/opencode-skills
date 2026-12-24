@@ -300,6 +300,8 @@ The 7 things that bit (or nearly bit) the `infra/services` fleet apply, in apply
    aws iam list-roles --profile <client-sso-profile> \
      --query "Roles[?contains(RoleName,'AWSReservedSSO_CICDAccess')].RoleName"
    ```
+   Template >= v4.3.0 uses **CICDSupportAccess** instead (answer `global_cicd_permission_set`): check that name.
+   Missing: grant it per skill `eis-account-vending`, "Grant or fix SSO access".
 
 ---
 

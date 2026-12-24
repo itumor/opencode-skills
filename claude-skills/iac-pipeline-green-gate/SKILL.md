@@ -51,3 +51,9 @@ pipeline (new sha), re-check. Poll with a loop that matches the real terminal va
 
 ## Hand-back line
 `Pipeline #<id> success (all <n> jobs), MR mergeable, head <sha7>. PR-Agent: <n> items, <f> fixed, <r> rejected, <h> for you.`
+
+## Traps (COEXT-114795, 2026-12-18)
+
+- gitlab-ci-local in a linked worktree fails for jobs that call git (`fatal: not a git repository: <repo>/.git/worktrees/<name>`): run it from a full clone or mount the main `.git`.
+
+- argocd/argocd CI runs on MRs only for matching paths (`clusters/**`, `components/**`, ...): a deletion under `bootstrap/` alone gets no pipeline. `render_manifests` locally always fails on the scaleops 401; judge by `[RENDER]` count and no other `[ERROR]`.

@@ -49,5 +49,13 @@ failures seen: <error> -> <what fixed it>
 ## Defaults instead of questions
 If a sensible default exists, take it and write `Assumed: X` in the reply and state file. Ask only if the answer changes cost, customer impact, scope or is irreversible. Questions this removes: scope/order, window (use `iac-apply-disruption-check` + owner approval pattern), branch/MR naming, which profile.
 
+## Autonomous run in its own session (ref COINT-21963, 2026-12-16)
+User asks "run it end to end, ask only at the start": write `~/.claude/change-runs/<KEY>.prompt.md` (read-first list, **Pre-answered** block with every upfront answer, fixed human gates G1 `reviewed` / G2 apply / G3 merge gate / G4 cost, phases, delegation, done = RESULT.md + VERDICT + evaluator), then `start_session` "user_asked" with a one-line brief pointing at the file. Parent relays session notes in 1-2 lines and forwards user answers with SendMessage.
+Lessons from the first run:
+- Preflight per write profile with a real call on the real target (`eks describe-cluster`, kube context), not `sts`: `vndt-write` had no EKS access, so a mid-run question followed. Check every SSO profile the run touches (pref-dev / hub expired mid-run) and the cost ticket key live.
+- Scope can change mid-run (owner parked lower-impact MRs): forward the decision as a numbered list (verify X, park Y untouched, cancel Z, mark AC NOT MET with links, stop anything touching W).
+- Human gates are where it stalls: after two watcher timeouts the run writes `next action: WAIT <gate>` and ends. Tell the user the exact resume order in one list.
+- Parent can unblock with facts it finds (01's per-cluster chart override pattern, cost ticket key) — send them as hints, never as approvals.
+
 ## Answers
 User asks yes/no -> first word is Yes or No, then one line why, with evidence.

@@ -61,3 +61,4 @@ Read every dumped file (`<src>-<note>.md`). For the Reviewer Guide, also read "R
 - eis-self-argocd (2026-12-07): PR-Agent ran twice per MR open (two Reviewer Guides, two Code Suggestions, two cost Ask notes) and rewrapped the description. The watcher dumps one run only. The other run can hold the only finding: list all bot notes via `merge_requests/<iid>/notes` and read each.
 - Two `glab mr create` in one Bash call: the hook starts a watcher for the last MR only. Start the other by hand (`mr-feedback.py watch --iid <N>`).
 - Watcher line `pr-agent=stale` right after MR create can still mean notes on the current head: compare note `created_at` with the push time before calling it stale.
+- COEXT-114795 (2026-12-18): `glab mr create -R <repo>` run from a non-repo cwd: the hook tied the push to the cwd repo, so no watcher started for 4 MRs. After `-R` creates, start `mr-feedback.py watch --repo <worktree> --iid N` yourself.

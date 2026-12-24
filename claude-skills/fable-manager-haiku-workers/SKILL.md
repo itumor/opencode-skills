@@ -121,3 +121,5 @@ Memory: `feedback_multi_ticket_subsession_orchestration.md`.
 - Worker comments about metric behaviour are guesses ("reports 0" was wrong: no series before first success).
 - `helm lint` + `helm template` green prove syntax only. Read each expr against metric semantics.
 - PrometheusRule without the CRD fails the Helm release: default off, say so in docs.
+- COEXT-114795 (2026-12-18): once delete lists are reviewed, the deletes are one-line shell loops run directly (239 deletes, 5 loops, 0 errors, under 10 min). Haiku workers per item add risk and save no time. Log one OK/ERR line per id; count of OK lines = list length.
+- COEXT-114795: draft workers stated unchecked identity facts (AD user called Nexus-local, unproven membership, MR "not merged" while citing it merged). Brief: cite the source ticket/JSON for each identity or membership claim; manager re-reads the raw JSON; a self-contradicting draft is rejected whole.

@@ -130,7 +130,9 @@ Traps and the short variant (COINT-21944, 2026-12-10):
 ## Learnings — axajp (2026-06)
 - **ROUTING — Vault work goes to COEXT, not GENESIS.** Client-env Vault requests (access grants, approle creation, secret/path seeding, policy changes on `secret2/data/<proj>/*`) must be filed as **COEXT** Tasks. The Vault owner (Olha Isachenko = `oisachenko`) explicitly asked on GENESIS-431673 *"please create COEXT in future"* — GENESIS (Observability & Containers) is the wrong queue. Use the COEXT field shape below + `Related`→parent env ticket + FAO the Vault owner. (Likewise: AD/IdC groups → EISHELP; module/template reviews → Markuss.)
 - **Create-issue required-field discovery: `createmeta` 400s on this instance.** Don't trust it — instead mirror a recently-created ticket in the same project: `GET /issue/{KEY}?expand=names` and copy the RAW `customfield_*` ids verbatim into the create `fields` block. Required custom fields per project (POST `/issue`, issuetype Task):
-  - **COEXT (Task):** `customfield_18240` Customer (`{"id":"96023"}` New Logo) + `customfield_37942` PSA (`{"id":"94711"}`) + `customfield_47242` Resources Changed (`{"value":"No resources limits changed"}`); `components`: Cloud (`{"id":"42111"}`) + Genesis CICD (`{"id":"57710"}`).
+  - **COEXT (Task, verified COEXT-115107, 2026-12-18):** the NEW createmeta endpoint works: `GET /issue/createmeta/COEXT/issuetypes/3?maxResults=200`, filter `.values[]|select(.required)`. Required on create: `customfield_18240` Customer, `customfield_37942` PSA, `customfield_42440` Environment Type (`{"value":"cicd"}`), `customfield_47342` Complexity (`{"value":"8"}`), components. Internal tooling used Customer `{"id":"27910"}` EIS non-CV + PSA `{"id":"73329"}` EIS_I_CICD_Admin (user accepted). Link: POST `/issueLink` type `Related`. The create script had NO `created_key` marker, so the user re-running it would have made a duplicate: always add the marker.
+  - **COEXT resolve (verified COEXT-114795 Resolved/Done, 12-18):** Approved -> `4` Start Progress -> `5` Resolve with resolution `Done`. Resolve 400s "Resources Changed is required" even when `customfield_47242` is sent inside the transition: PUT it on the issue first (`{"id":"99715"}` = Cloud resources reduced), then transition.
+  - **COEXT (Task, older note):** `customfield_18240` Customer (`{"id":"96023"}` New Logo) + `customfield_37942` PSA (`{"id":"94711"}`) + `customfield_47242` Resources Changed (`{"value":"No resources limits changed"}`); `components`: Cloud (`{"id":"42111"}`) + Genesis CICD (`{"id":"57710"}`).
   - **COEXT (Task sub-task, issuetype id `66`; e.g. COEXT-106278):** `parent` REQUIRED (the env story, e.g. `COEXT-105830` for axajp); `components:[{"name":"Cloud"}]`; option cf `customfield_38651` Internal (`{"id":"98441"}`) + `customfield_10842` Primary Client array (`[{"id":"96022"}]`) + `customfield_18240` (`{"id":"96023"}`) + `customfield_42440` cicd (`{"id":"75839"}`) + `customfield_47342` (`{"id":"83443"}`). **CV-managed shared-infra provisioning (Nexus account on `sfoeisgennexus01`, GitLab repos on `<prefix>git01`) → assignee `jira.cvsupport` (Jira CV Support queue), NOT EISHELP** (precedents: COEXT-106254 gitlab repos, COEXT-106278 nexus proxy account).
   - **GENESIS (Task):** `customfield_37942` PSA (`{"id":"69126"}` EIS_R&D_v20_CICD) + `customfield_10391` Story Points + `customfield_28240` Primary Client (`{"value":"Demo Team"}` id `51045`) + `customfield_10314` TEAM (`{"value":"DevOps"}` id `65045`) + `customfield_41140` Backlog Area (`{"value":"DevOps"}` id `74120`) + `customfield_38651` Type of Work = Internal (`{"value":"Internal"}` id `69472`) — else 400 **"Epic Link required"**. `component`: DevOps.
     - **Verified create 2026-10-14 (GENESIS-447327):** `issuetype {"id":"3"}`, `components [{"id":"40552"} DevOps, {"id":"72811"} Kubernetes]`, `customfield_28240 {"id":"75618"}` Market-driven, `customfield_10314 {"id":"81318"}` Observability and Containers, `customfield_41140 {"id":"74120"}`, `customfield_38651 {"id":"69472"}` Internal, `customfield_37942 {"id":"69126"}`, `customfield_10391` 8, `assignee {"name":"eramadan"}`, labels → 201. **NO epic**: Epic Link `COINT-21508` (copied from 2026-06 tickets) → 400 `gh.epic.error.not.found` (epic gone/unreadable); 94/100 recent DevOps tasks have no epic. Never copy an epic from an old ticket without `GET /issue/<epic>` → 200 first.
@@ -154,6 +156,14 @@ the `GET /myself` pre-flight is not 200 — so an off-VPN 302 can never leave a 
 zsh -lic '~/.claude/scripts/jira-log-day.sh 2026-08-27 COEXT-107164:5:"observascope objstore secret" GENESIS-429534:3'
 ```
 
+## Standalone COINT Task via `jira-create-issue.py` (verified COINT-21965, 2026-12-18)
+- Tool: `~/.claude/scripts/jira-create-issue.py --summary .. --body FILE.wiki [--noformat RAW.md] --copy-from COINT-21561 --label ..` (defaults COINT / Task / eramadan). The user runs the create; I run `--dry-run` (GET only) and the read-back.
+- Old `GET /issue/createmeta?projectKeys=` returns **404 "Issue Does Not Exist"** here; the script uses `/issue/createmeta/{PROJ}/issuetypes` then `/issuetypes/{id}`.
+- COINT Task required: `customfield_18240` Customer name and `customfield_37942` Linked PSA Project. COINT-21963 has PSA empty, so `--copy-from` it fails; COINT-21561 has both ("SaaS R&D" / "EIS_I_SaaS_R&D - aGU4V000000TN5M").
+- `--noformat` wraps a prompt or markdown with ``` fences in `{noformat}`, so it stores raw. Limit 32767 chars (the script checks).
+- Re-run guard: `<body>.created_key` marker; a second run exits with the key instead of creating a duplicate.
+- `jira-read.py` truncates long descriptions; verify with a GET of `fields=description` and count marker strings.
+
 ## Sub-task create script, verified (COINT-21950, 2026-12-11)
 User-run `create-ticket.sh` worked first try on COINT: `/myself` pre-flight, `created_key` marker (re-run skips), payload via `jq -n --rawfile d description.txt` with `project`, `parent`, `issuetype:{id:"5"}`, `assignee:{name:"eramadan"}`, `customfield_18240:{id:"82411"}`. Template: `~/gitwork/iac/docs/COINT-21561-upper-components-discovery/create-ticket.sh`. Read the ticket back after (not done that run).
 
@@ -166,3 +176,15 @@ Two rounds, both worked first run (`docs/COINT-21561-upper-baseline-plan-2026-12
 - COINT workflow: from In Progress the offered transitions were 301 Stop Progress, 5 Resolve, 2 Close Issue, 751 Clarification, 811 On Hold; only `resolution` required.
 - Read-back attachment count includes older files (6 = 4 new + 2 plan files): compare names, not the count. Re-running attaches twice: not idempotent.
 - R12 denies even reading the existing comment-posting helper in `scripts/` (and any Bash text naming it, heredocs included): write a fresh script instead.
+
+## Post a reply + reassign in one user-run script (COINT-21670, 2026-12-22)
+- Example: `~/.claude/change-runs/jira-routine/COINT-21670-post-and-assign.py` (`--dry-run`; reads the section from the drafts file, skips a comment already posted, asks for `yes`, reads the ticket back). Copy it and change `KEY`, `ASSIGNEE`, `DRAFTS`, `HEADING`.
+- Assign: `PUT /issue/KEY/assignee {"name": "<user>"}`. Check first: `GET /user/assignable/search?issueKey=KEY&username=<user>`.
+- Refuse redirects in the HTTP client: a 302 is the SSO page (VPN down) and would receive the token.
+- Say in the hand-off that it stops at `Type yes to send:`. The user reported "OK" twice while nothing was posted ("Sent", then the script still at the prompt): GET the ticket every time.
+
+## Comment + close several tickets, user-run (COINT-21591/21580, 2026-12-22)
+- Example: `~/.claude/change-runs/jira-routine/COINT-21591-21580-post-and-close.py` (`--dry-run`, `--only KEY`, `--followup KEY`). First run worked: comment, transition `2` with resolution Done, one `OK:` line per ticket.
+- It reads Jira again AFTER the `yes` and refuses redirects (302 = VPN down). Copy this one, not `COINT-21670-reply-and-close.py`: that one checked only before the prompt and posted a duplicate comment + 6 files when a leftover copy was answered later.
+- Before drafting a closing comment, read the AC table in the description. Unproven rows -> write "closing with reduced scope" and list "Not tested", never "all passed".
+- `argparse` + Jira text: Jira wiki `{{x}}` in a Python f-string needs `{{{{x}}}}`.

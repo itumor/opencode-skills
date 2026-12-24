@@ -42,6 +42,8 @@ wrong region code or a private/public-WAF contradiction cannot be expressed; `pr
 `account_id` and the `/21` are regex-validated at prompt time; advanced shapes (satellite / upper tier /
 Managed AD / custom toolchain) are `when:`-gated so a standard POC never sees them.
 
+> **Template version caveat (2026-12-21):** `onesuite-init.py` / `render-answers.py` target client template **v2.0.0**. With **v4.5.0** they omit the required `lower_base_cidr`, emit keys v4.5.0 derives (`lower_infra_cidr`, `lower_stages`, `lower_satellite`), lay out the CIDR differently (v4.5.0: dev = base/23, infra = base+4/23) and keep non-ASCII in `repo_slug`. account-vending `provision.py` rendered v4.5.0 correctly for aecs; if using the kit, hand-write answers from the last client's `.copier-answers.yml` and prove them with `copier copy --pretend`. Memory: `onesuite_kit_v2_vs_template_v4_5`.
+
 Then: `bash intake/smoke-rehearsal.sh` must print "offline verification passed" before ANY phase work.
 Guide + option reference: `docs/ONESHOT-ONBOARDING-PROMPT.md`. Effort expectations:
 `docs/EFFORT-BY-PHASE.md` (measured basis in memory `onesuite_onboarding_cost_evidence`).

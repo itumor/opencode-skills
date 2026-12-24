@@ -39,6 +39,7 @@ Check these before the first publish; they cost 9 review rounds on the reference
 - iac harness hook R3 denies a Bash command whose TEXT contains `atlantis apply` / `atlantis unlock` (even inside a heredoc that edits a doc generator). Make that edit with the Edit tool.
 - Blast Radius holds `rm -f <glob>` in the scratchpad: write to a new folder instead of clearing one.
 - The scratchpad is cleared between sessions: generator, backups and evidence are gone. Copy what must survive into `~/.claude/scripts` or the ticket's docs folder before the session ends.
+- Sharing drafts from the personal space `~eramadan` with a reviewer: page `Share` is only a notification (Miks 12-01 could not open). Hand the user this recipe BEFORE the share message: `https://wiki.eisgroup.com/spaces/spacepermissions.action?key=~eramadan` -> Edit Permissions (password re-confirm, user types it) -> Individual Users -> type the SURNAME, pick the person-icon row (email = invite row, wrong) -> tick View -> Add -> Save all -> Drop access. Then the share draft, then the reviewer confirms that it opens. Worked first try for Aurimas Kerpauskas 12-21. Still blocked: check Space tools > Permissions > Restricted Pages.
 
 ## Applying a reviewer's comments to published drafts (COINT-21710, 2026-12-01)
 Reference: Miks's 31-item review, 4 pages, 4 passes. Memory `coint21710_miks_review_applied_2026_12_01`, `feedback_doc_must_match_tool_not_reviewer_wish`. Working files: `~/gitwork/iac/docs/COINT-21710/` (`work/BRIEF*.md`, `work/prep.py`, `audit-v23/COVERAGE.md`).

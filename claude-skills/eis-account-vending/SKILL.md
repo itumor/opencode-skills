@@ -163,7 +163,17 @@ IDENTITY_CENTER_PERMISSION_SETS=AdministratorAccess
 ```
 IdC assignment is **best-effort** (failures are logged, don't block vending) and needs the runner to
 also be an IdC admin — it's how `oc-team`/you get AdministratorAccess on the new account for the
-Terraform bootstrap. If it doesn't take, grant access separately.
+Terraform bootstrap. If it doesn't take, grant access separately (next section).
+
+### Grant or fix SSO access on an already vended account — no mgmt account needed (proven 2026-12-22, aecs-lower)
+Only `CreateAccount` needs the management account. Identity Center has a delegated admin since 2026-12-03:
+EIS Shared Services `058264376705`, profile `PNT-Shared-Services`, `--region us-east-1` (`Audit` gets AccessDenied).
+1. Is the role there? `aws iam list-roles --path-prefix /aws-reserved/sso.amazonaws.com/` in the target account.
+2. IDs: `sso-admin list-instances`, `list-permission-sets` + `describe-permission-set`, `identitystore list-groups` (name with `@exigengroup.com`).
+3. The user runs `aws sso-admin create-account-assignment --target-type AWS_ACCOUNT --target-id <acct> --principal-type GROUP ...`. Say what the set grants first.
+4. Verify: `describe-account-assignment-creation-status` = SUCCEEDED and the `AWSReservedSSO_<set>_*` role exists (under a minute).
+Undo: `delete-account-assignment`, same arguments.
+**Always check `CICDSupportAccess` for `aws_pnt_devops-support@exigengroup.com`**: v3.0.0 does not grant it by default (account-vending !11 was still open on 2026-12-22), yet client template >= v4.3.0 needs the role in `dev/services`.
 
 ## 4a. Region-code map — non-`us-west-2` accounts (COEXT-105822)
 
@@ -224,6 +234,7 @@ Atlantis role), switching to `aws0<code>atlantis01` only after the toolchain Atl
   `Unable to get mapping for RegionCodes::<region>::code` + misnamed state bucket (see §4a).
 
 - EIS-built images (Nexus, e.g. gen-dashboard-app) are not reachable from a new account by default: no Nexus pull secret, no TGW. Standard way since 2026-12-15: `copy-image-to-ecr.sh` in `iac/argocd/template/self-hosted` (v1.4.0, README "Before the first seed"), run from the laptop after Terraform created the ECR repo. NOT a vending step: vending runs before TF and refuses Upper provisioning (account-vending !12 closed for that reason).
+- Closing an account (AWS docs, read 2026-12-21, not tested here): its root email cannot be used for another account, so change the email BEFORE closing if the name will be reused. A closed account keeps counting toward the org account quota for the 90-day post-closure period unless it is removed from the org before closing. Account alias: delete it before closing to reuse it. Source: docs.aws.amazon.com/accounts/latest/reference/manage-acct-closing.html
 
 ## Wiki docs for Step 1 (checked 2026-11-09)
 Live pages: draft 928030111 (COINT-21710, personal space), old "Step 1: Account Vending" 853151167 (legacy two-script flow, wrong now), Workflow 851742375, Step 2 853151174. Publish = replace 853151167 in place. Before publishing check: (1) Step 2 `role_default` must equal vending `ROLE_DEFAULT` (default `aws0iacdeveks01-atlantis`, a later change is blocked by the guard); (2) Lower and Upper accounts need different project codes (global bucket name `aws{region}{code}tfstate`, dry-run to prove); (3) Workflow page: only the management account can run Step 1, `eu-west-1` = `aws01`; (4) latest tag/date from `git ls-remote --tags origin`; (5) `find_existing_account` matches by name only. Read collapsed wiki sections via `plugins/viewstorage/viewpagestorage.action?pageId=<id>`. Details: memory `vending-wiki-step1-doc-review-2026-11-09`.
@@ -235,6 +246,15 @@ Live pages: draft 928030111 (COINT-21710, personal space), old "Step 1: Account 
 - Question names for docs or prompts: `copier.yml` (customer, project_prefix, environment, aws_profile, aws_region, lower_cidr, cognito_url, advanced, then org, issue, account_name, email_slug, sso_region, ou_name, parent_id, enable_identity_center_assignment, identity_center_assignments, role_default). Confirm prompts: `vend:80` `Create/update account '<name>' now? [y/N]`, `rollout.py:88` `Apply <layer> (...)? [y/N]`, provision plan confirm once.
 - !10 (open 12-03, head `b74ef71`): `lib/stages.py` stores `http_url_to_repo` as `url` and clones the new project over HTTPS; old state records with only `ssh` keep cloning from it. Until merged + tagged the tool needs an SSH key in GitLab; after it, HTTPS git credentials. GitLab returns `http_url_to_repo` on host `sfo-devopsgit01...`, a DNS alias of `sfo-cvdevopsgit01` (ls-remote over it works). Real HTTPS push from the tool: not run.
 - One-shot prompt for AI agents (wiki Overview draft 932185107, source `~/gitwork/iac/docs/COINT-21710/work/oneshot/PROMPT.txt`): never run end to end; recipe in skill `confluence-user-guide-from-code`.
+
+## Resume someone else's vend (account folder handed over, e.g. a zip) — proven 2026-12-21 (aecs-lower)
+- Zip of `accounts/<folder>` with `ACCOUNT_ID` filled = account step DONE. Check live: `aws organizations describe-account --account-id <id> --profile Audit` + `list-parents`. Do not rerun `./vend` (needs mgmt profile; engineers get `ForbiddenException: No access`).
+- `provision.state.json` with only `project` = stopped after S2. Check project: branches (only `Initial commit`), hooks (`[]`), MRs (none).
+- Shared checkout may be stale (was v1.0.0 `ef7d35c`, no provision.py): `git worktree add --detach .worktrees/<x> origin/master`, move folder into its `accounts/`, `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`.
+- Run directly: `.venv/bin/python3 provision.py accounts/<f>/account.env --dry-run`, then `--yes --secret-profile EIS-IaC --projects-dir <scratch>` (state file -> `S2 skip`, S3 render, S4 pre-commit, S5 webhook, S6 MR). ~1 min.
+- Fresh-account Atlantis autoplan: bootstrap = imports (StackSet bucket/roles) + in-place changes, core plans, services/dev-* fail `no matching EC2 VPC found` / `no matching Route 53 Hosted Zone found`. Head pipeline then shows `failed` only via `atlantis/plan` commit status (CI job = pre-commit only, green). Expected, not a bug.
+- `Audit` is NOT CloudFormation delegated admin (`list-stack-instances --call-as DELEGATED_ADMIN` -> "Account used is not a delegated administrator", us-west-2 and eu-west-1): StackSet status not readable; bootstrap plan importing the bucket is the evidence.
+- `rollout.py --apply` with MR authored by the runner -> exit 3 "not approved by anyone other than its author". `--skip-approval` exists: never suggest it.
 
 ## Steps 2+3 after `./vend` and the questions now (COINT-21712, account-vending !8, merged to master 2026-11-17 = v3.0.0)
 - Questionnaire for a **Lower** account: customer, prefix, environment, mgmt AWS profile, region, **Jira issue (default `NOJIRA-0`)**, **/21 CIDR** (aligned or blank), **IdC SAML URL** (blank = placeholder), advanced? Upper: same minus CIDR and URL. New account.env keys: `LOWER_CIDR`, `COGNITO_URL`.

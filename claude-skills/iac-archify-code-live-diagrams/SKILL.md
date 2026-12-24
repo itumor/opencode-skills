@@ -44,3 +44,11 @@ Uses skill `archify` (CLI `~/.claude/skills/archify/bin/archify.mjs`) and `aws-k
 - Workers merge/drop small branches to pass gates (loop-backs become tags): read each report's "dropped" line and name it in the hand-back.
 - Check: `jq .status option-*.finalize-summary.json` + one browser screenshot of the pick; claim "automated checks passed" for the rest. Static share: `bin/export-svg.mjs <html> <svg> light`.
 - Example brief: `~/gitwork/iac/.archify/msk-options-20261216-175047/BRIEF.md`.
+
+## Hand to people without Claude (verified 2026-12-16, COEXT-113611 PDF)
+- claude.ai artifacts need a Claude login and my tools can't share them. For a colleague: one PDF + Lucid link.
+- Export each workflow: `node ~/.claude/skills/archify/bin/export-svg.mjs option-x.html option-x.svg light`.
+- Brief HTML: `@page{size:A4 landscape;margin:12mm}`, page 1 = fresh summary (found / plan / options table / open questions / Lucid link), then one `<div class="pb">` per diagram with `<h2>` + `<img src="option-x.svg">`.
+- Trap: heading + image overflowed to 9 pages (image pushed to the next page). Fix: `.pb{page-break-before:always;break-inside:avoid}` and `img{max-height:165mm;object-fit:contain}` -> 5 pages.
+- Print: `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-pdf-header-footer --print-to-pdf=<abs.pdf> file://<abs.html>`; check `pdfinfo` page count + `pdftoppm -r 40 -png` + `magick montage` contact sheet, Read with `limit: 1`.
+- Example: `~/gitwork/iac/.archify/msk-options-20261216-175047/brief-for-aurimas.html`.

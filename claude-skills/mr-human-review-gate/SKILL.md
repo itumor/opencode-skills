@@ -87,3 +87,7 @@ written on that MR, and none is added after the fact.
 | "He said looks good" | That is not `reviewed` after reading the sheet. |
 | "Diff is tiny" | Then the sheet takes 30 seconds. |
 | "Reviewer will catch it" | The reviewer's time is what this gate protects. |
+
+## MR already merged before the reply (COEXT-114795, argocd !699, 2026-12-18)
+
+The MR was merged before `reviewed` arrived. GET the MR state before acting on a `reviewed` reply; if merged, go straight to post-merge checks. Gate sheet carries "state checked at <time>".
