@@ -474,6 +474,35 @@ aws eks update-cluster-config --name <c> --region <r> --profile <proj> \
 Or use an in-VPC WorkSpace/bastion (none exists until the toolchain fleet is up). Full procedure +
 sign-off checklist in the **`eis-onesuite-e2e-verify`** skill.
 
+## Phase 6.10 — New cluster red after a green pipeline: triage order (aecs, 2026-12-28)
+
+CI only renders and lints. It does not check DNS, secret names, buckets or image pulls, so a green
+pipeline says nothing about these. Read-only, no kubectl on the spoke needed:
+
+1. **Region code matches everywhere (also run this BEFORE merging the onboarding MR).** `aws02` was typed for an `aws01` account:
+   ```bash
+   git grep -hoE 'aws[0-9]+' origin/<branch> -- clusters/<cluster> | sort | uniq -c   # expect ONE code; then git grep -n the odd one
+   dig +short dashboard-monitoring.<domain>      # must return the ALB IPs
+   aws s3api list-buckets --query 'Buckets[].Name'
+   ```
+   Compare with the Route 53 zone, the ACM certificate and the Cognito callback URLs. `.copier-answers.yml`
+   and `values.yaml` must agree: the cluster reads `values.yaml` only, `copier update` reads the answers file.
+2. **Find the one failed PreSync hook first.** `observascope-oss` creates its ExternalSecrets as PreSync hooks.
+   One missing secret stops the sync before the CRDs install, and `-eis`, `-exporters`, `-logging` and the
+   gen-dashboard ServiceMonitor then report "CRD not found". This is NOT the cold-start race: a re-sync does not help until the secret exists.
+   ```bash
+   kubectl --context iac-hub -n argocd get application observascope-oss-<cluster> -o json \
+     | jq -r '.status.operationState.syncResult.resources[]|"\(.syncPhase) \(.kind)/\(.name) \(.hookPhase) \(.message)"'
+   ```
+3. **Compare secret names requested and existing**: `aws secretsmanager list-secrets` against CloudTrail
+   `GetSecretValue` by `<cluster>-eso-Role`. A secret cannot be renamed; create it under the right name.
+   Needed by hand: `monitoring/observascope-oss/{objstore,slack-api-urls}`, `monitoring/gen-dashboard/registry`.
+4. **ImagePullBackOff: read the real error** from the EKS audit log (memory `eks-audit-log-as-kubectl-substitute`).
+   `i/o timeout` = firewall/route, not the pull secret (memory `eis-nexus-firewall-per-client-ip`).
+   Client clusters use their own Nexus as `image.registry`.
+5. **endpoint-status-check goes last.** It probes the other apps, and its Healthy badge can hide a failed sync: read `operationState.phase`.
+6. **Sync by hand after the fix**: oss, then its consumers, then endpoint-status-check. Terminate a sync that has been "Running" on the old revision first.
+
 ## Phase 7 — Rollback
 
 `git revert` on the same MR branch and push. ApplicationSet re-reconciles within `requeueAfterSeconds: 120`. Release names match adopted state, so prior resources restore cleanly.

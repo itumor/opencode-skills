@@ -91,3 +91,11 @@ Security reviews of a full router + worker build found these; each fix is in tha
 - **Per-job clones:** `git clone --shared` from mirrors; mirror names = sanitized path + sha256 prefix (collisions), verify mirror origin URL.
 - **Local panel auth:** a cookie on 127.0.0.1 is token-equivalent (any local process / other port can ride it) -> stable token file + opener command instead. Before sending the token to `127.0.0.1:<port>`, prove the listener is yours (`/whoami` HMAC over a nonce) against port squatting. POST needs form token + Host + Origin checks.
 - **Budget never fails open:** charge runs with no result (timeout = full budget, lost = floor 0.5x, stop prorated, negative elapsed = full).
+
+## 7. `claude -p` as a plain model inside a local app (2026-12-28, OpenSkydive)
+- Without `--safe-mode`, every call loaded the user's SessionStart hooks, even with `--tools "" --strict-mcp-config --disable-slash-commands`. Adding `--safe-mode` removed them and kept the subscription login. `--bare` does not use the subscription login.
+- Working shape: `claude -p --verbose --include-partial-messages --input-format stream-json --output-format stream-json --safe-mode --tools "" --strict-mcp-config --disable-slash-commands --no-session-persistence --model <id> --system-prompt <text>`, empty temp cwd, environment without `ANTHROPIC_*`.
+- A screenshot goes in as a base64 `image` block in the stdin user message. One short call: Haiku 5.5 0.8-0.9 s, Opus 5.6 1.0-1.2 s; `--effort low` did not help.
+- Add `cache_creation_input_tokens` and `cache_read_input_tokens` to `input_tokens`, or usage is undercounted.
+- `claude auth status` says `loggedIn: false` when the saved login has expired. Only the user runs `claude auth login`.
+- Anthropic's legal page does not clearly cover a personal app that runs the CLI on a subscription: say so, never read or pass on the token.
