@@ -77,3 +77,4 @@ Migrations run once, keyed to crossing a specific template version boundary — 
 1. `copier copy --pretend <template> <dest>` — dry-run, shows what would be generated without writing files.
 2. Check `.copier-answers.yml` in a generated project for the actual `_commit` it's pinned to — a "the template doesn't have that yet" bug is often just an old pin.
 3. If a question's `when:` isn't behaving, remember conditions evaluate top-to-bottom in file order using *already-answered* values — a `when:` referencing a question defined later in the file will error or silently see it as undefined.
+4. A variable no question defines renders as an EMPTY string with exit 0 (proven on Copier 9.19.2, 2026-12-29). So a typo or a forgotten `--data` never fails the render. Give required questions a `validator:`, or check the rendered files for the value; exit 0 proves nothing.

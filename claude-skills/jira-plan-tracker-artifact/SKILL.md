@@ -114,9 +114,12 @@ AC status is computed from its points (all done = DONE, some = DOING). Do not se
   ],
   "risks": ["Jobs with sidecars never finish. Not verified. Points 0.5, 4.2."],
   "gates": ["Your review sheet answered `reviewed` before the MR is opened for others."],
-  "notInScope": "ambient mode, CAA upper rollout"
+  "notInScope": "ambient mode, CAA upper rollout",
+  "diagrams": [{"title": "Target flow", "svg": "flow.svg", "caption": "One sentence: what the picture shows"}]
 }
 ```
+
+`diagrams` (optional, shown above the AC table, kept on every tick): `svg` = a file next to `plan.json`, which `build.js` inlines, or the markup itself. Hand-drawn inline SVG only: `viewBox`, `currentColor` strokes and text, labelled arrows, `role="img"` + `aria-label`; no script, style, foreignObject, image or outside links (refused). Rules: claude-artifacts `guide` topic `diagrams`. Render the page and look at it before publish. Pages published before 2026-12-29 have no slot: rebuild from the live `plan-data` with this `build.js`.
 
 Backticks in any text render as code. `search` is public to every viewer: keep it generic, no names or account ids. `decisions`, `risks`, `gates`, `notInScope` may be empty; the section is then left out.
 

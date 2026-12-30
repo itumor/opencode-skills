@@ -45,6 +45,7 @@ Read every dumped file (`<src>-<note>.md`). For the Reviewer Guide, also read "R
 
 ## 4. Replies
 - Allowed (user 2026-10-19): post reply notes on **your own MR** answering bot items. Caveman-full style, one note per item, evidence quoted.
+- Run the claim before you post a rejection. 2026-12-23, account-vending !14: I answered "a missing Copier value fails the render" from memory; it renders empty with exit 0, and the note had to be corrected in public.
 - Never: resolve discussions, approve, merge, apply via Atlantis, or edit the bot's notes.
 
 ## 5. Hand-back table (always)

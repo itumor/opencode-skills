@@ -204,6 +204,28 @@ check('build: validation catches duplicate id, bad status, AC point missing, AC 
   expectErr(function (d) { d.titel = 'typo'; }, /unknown key "titel"/, 'unknown top-level key');
 });
 
+check('diagram: survives serialize, renders, svg file is inlined by the CLI, unsafe svg refused', function () {
+  const build = require(path.join(HERE, 'build.js'));
+  const svg = '<svg viewBox="0 0 10 10" role="img" aria-label="x"><defs><marker id="m"></marker></defs><a href="#m"><text>A</text></a></svg>';
+  const d = clone(data);
+  d.diagrams = [{ title: 'Flow', svg: svg, caption: 'What `x` does' }];
+  assert.deepStrictEqual(build.validate(d), []);
+  assert.deepStrictEqual(JSON.parse(serialize(build.normalize(d))).diagrams, d.diagrams);
+  assert.ok(renderApp(d).indexOf(svg) > 0);
+  ['<svg viewBox="0 0 1 1"><script>1</script></svg>', '<svg viewBox="0 0 1 1" onload="x()"></svg>',
+    '<svg viewBox="0 0 1 1"><use href="https://x.y/a"/></svg>', '<svg></svg>', '<b>no</b>'].forEach(function (bad) {
+    d.diagrams[0].svg = bad;
+    assert.strictEqual(build.validate(d).length, 1, 'accepted: ' + bad);
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-diagram-'));
+  d.diagrams[0].svg = 'flow.svg';
+  fs.writeFileSync(path.join(dir, 'flow.svg'), svg + '\n');
+  fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(d));
+  execFileSync('node', [path.join(HERE, 'build.js'), path.join(dir, 'plan.json'), path.join(dir, 'index.html')]);
+  const built = JSON.parse(extract(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), RE_DATA, 'plan-data'));
+  assert.strictEqual(built.diagrams[0].svg, svg);
+});
+
 check('build: CLI exits 1 and writes no file on a bad plan', function () {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jira-plan-build-bad-'));
   try {

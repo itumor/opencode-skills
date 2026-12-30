@@ -55,6 +55,12 @@ tr.is-done td.point{color:var(--muted)}
 tr.is-dropped td.point{text-decoration:line-through;color:var(--muted)}
 progress{accent-color:var(--done);width:220px}
 .pbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+figure{margin:0;overflow-x:auto}
+figure svg{display:block;width:100%;min-width:680px;height:auto;color:var(--ink)}
+/* a long path in one cell must not push the Status column off the PDF */
+@page{size:A4 landscape;margin:10mm}
+@media print{td code{overflow-wrap:anywhere}}
+figcaption{color:var(--muted);font-size:13px;margin-top:8px;max-width:80ch}
 </style>
 </head>
 <body>
@@ -160,6 +166,7 @@ function serialize(d) {
     out.push(']}' + (i < d.phases.length - 1 ? ',' : ''));
   });
   out.push(' ],');
+  if (d.diagrams && d.diagrams.length) out.push(listBlock('diagrams', d.diagrams.map(function (x) { return JSON.stringify(x); })));
   out.push(listBlock('decisions', d.decisions.map(function (x) { return JSON.stringify(x); })));
   out.push(listBlock('risks', d.risks.map(function (x) { return JSON.stringify(x); })));
   out.push(listBlock('gates', d.gates.map(function (x) { return JSON.stringify(x); })));
@@ -253,6 +260,11 @@ function renderApp(data) {
   h.push('<div class="pbar"><progress max="' + n + '" value="' + c.done + '" aria-label="Points done"></progress>' +
     '<span class="sub">' + c.done + ' of ' + n + ' done</span></div>');
   h.push('<p id="msg" class="sub" role="status" aria-live="polite"></p>');
+
+  (data.diagrams || []).forEach(function (d) {
+    // svg is raw markup on purpose: build.js refuses scripts, handlers and outside links
+    h.push('<section><h2>' + esc(d.title) + '</h2><figure>' + d.svg + '<figcaption>' + rich(d.caption) + '</figcaption></figure></section>');
+  });
 
   h.push('<section><h2>Acceptance criteria and the points that prove them</h2>' +
     '<div class="wrap"><table><thead><tr><th>AC</th><th>Criterion (from the ticket)</th><th>Proven by</th><th>Status</th></tr></thead><tbody>');

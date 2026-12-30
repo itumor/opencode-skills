@@ -10,10 +10,11 @@ const path = require('path');
 
 const HERE = __dirname;
 const STATUSES = ['TODO', 'DOING', 'DONE', 'BLOCKED', 'DECIDE', 'DROPPED'];
-const TOP_KEYS = ['key', 'short', 'title', 'jiraUrl', 'sub', 'search', 'updated', 'ac', 'phases', 'decisions', 'risks', 'gates', 'notInScope'];
+const TOP_KEYS = ['key', 'short', 'title', 'jiraUrl', 'sub', 'search', 'updated', 'ac', 'phases', 'decisions', 'risks', 'gates', 'notInScope', 'diagrams'];
 const PHASE_KEYS = ['name', 'rows'];
 const ROW_KEYS = ['id', 'point', 'out', 'owner', 'status', 'doneOn'];
 const AC_KEYS = ['id', 'text', 'points', 'status', 'note'];
+const DIAGRAM_KEYS = ['title', 'svg', 'caption'];
 const DECISION_KEYS = ['id', 'text', 'rec', 'blocks'];
 
 const RE_CSS = /<style id="plan-css">\n([\s\S]*?)\n<\/style>/;
@@ -25,6 +26,16 @@ function unknownKeys(obj, allowed, where, errs) {
   Object.keys(obj).forEach(function (k) {
     if (allowed.indexOf(k) < 0) errs.push('unknown key "' + k + '" in ' + where);
   });
+}
+
+// The page inserts the SVG as markup, so refuse anything that can run or load from outside.
+function svgProblem(s) {
+  if (!/^\s*<svg[\s>][\s\S]*<\/svg>\s*$/.test(s)) return 'must be one <svg>...</svg> element';
+  if (/<\s*(script|style|foreignObject|iframe|image|animate|set)\b/i.test(s)) return 'has a forbidden element (script, style, foreignObject, iframe, image, animate, set)';
+  if (/[\s"'\/]on[a-z]+\s*=/i.test(s) || /javascript:/i.test(s)) return 'has an event handler or javascript: link';
+  if (/href\s*=\s*(?!["']#)/i.test(s)) return 'may only use href="#id"';
+  if (!/\sviewBox=/.test(s)) return 'needs a viewBox';
+  return '';
 }
 
 function validate(data) {
@@ -114,6 +125,22 @@ function validate(data) {
       if (!nonEmpty(d.text)) errs.push(dw + ': text must be a non-empty string');
     });
   }
+  if (data.diagrams !== undefined) {
+    if (!Array.isArray(data.diagrams)) errs.push('diagrams must be an array');
+    else data.diagrams.forEach(function (d, i) {
+      const dw = 'diagram #' + (i + 1);
+      if (!isObj(d)) { errs.push(dw + ' must be an object'); return; }
+      unknownKeys(d, DIAGRAM_KEYS, dw, errs);
+      DIAGRAM_KEYS.forEach(function (k) {
+        if (!nonEmpty(d[k])) errs.push(dw + ': ' + k + ' must be a non-empty string');
+      });
+      // a file name is read by main() and checked there
+      if (nonEmpty(d.svg) && !/^[\w.\/-]+\.svg$/.test(d.svg)) {
+        const p = svgProblem(d.svg);
+        if (p) errs.push(dw + ': svg ' + p);
+      }
+    });
+  }
   ['risks', 'gates'].forEach(function (k) {
     if (data[k] === undefined) return;
     if (!Array.isArray(data[k])) { errs.push(k + ' must be an array'); return; }
@@ -127,7 +154,7 @@ function validate(data) {
 function normalize(d) {
   const str = function (v) { return v === undefined || v === null ? '' : v; };
   const arr = function (v) { return Array.isArray(v) ? v : []; };
-  return {
+  const out = {
     key: d.key,
     short: d.short,
     title: d.title,
@@ -166,6 +193,11 @@ function normalize(d) {
     gates: arr(d.gates).slice(),
     notInScope: str(d.notInScope)
   };
+  // only when present: older pages keep the exact same data block
+  if (arr(d.diagrams).length) {
+    out.diagrams = d.diagrams.map(function (x) { return { title: x.title, svg: x.svg, caption: x.caption }; });
+  }
+  return out;
 }
 
 // The page script is CommonJS; load it from a temp .cjs file, same as selftest.js.
@@ -203,7 +235,15 @@ function main(argv) {
     return 1;
   }
 
-  const errs = validate(data);
+  let errs = validate(data);
+  if (!errs.length && data.diagrams) {
+    data.diagrams.forEach(function (d) {
+      if (!/^[\w.\/-]+\.svg$/.test(d.svg)) return;
+      const f = path.resolve(path.dirname(planPath), d.svg);
+      try { d.svg = fs.readFileSync(f, 'utf8').trim(); } catch (e) { errs.push('cannot read ' + f + ': ' + e.message); }
+    });
+    if (!errs.length) errs = validate(data);
+  }
   if (errs.length) {
     errs.forEach(function (m) { process.stderr.write('ERROR: ' + planPath + ': ' + m + '\n'); });
     return 1;
