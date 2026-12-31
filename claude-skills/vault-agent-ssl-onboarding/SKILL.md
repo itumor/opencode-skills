@@ -147,3 +147,7 @@ systemctl status vault-agent
 ls -la <host_ssl_path>/
 openssl x509 -noout -dates -in <host_ssl_path>/<cert_file>
 ```
+
+## "Cert expires soon" alert although renewal is automatic (COEXT-115266, 2026-12-30)
+
+Check in this order: cert the host serves (`openssl s_client`), copy in Vault, then `vault-agent` on the `<prefix>jnk01` host that runs the acme.sh cron. There the agent was `disabled`, so it stayed down after a reboot; its token went stale and the renewed cert never reached Vault (403), while the renewal itself looked fine. After onboarding check `systemctl is-enabled vault-agent`, not only `is-active`. Host commands need the user's OK. Chain details: memory `coext-115266-nnlj-cert-renewal-chain`.

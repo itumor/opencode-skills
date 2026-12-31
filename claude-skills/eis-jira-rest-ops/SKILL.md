@@ -63,6 +63,14 @@ Use when the user pastes their "Assigned to Me" list.
 5. Look for **MRs applied through Atlantis but closed unmerged**. The ticket looks done, but main disagrees with live, and the next plan reverts it (pto-reference !42, GENESIS-427822). Flag it as a separate finding.
 6. Ticket titles lie about env (CAA "prod" = pre-prod under epic 105820). Check the epic map before judging scope.
 
+### Recipe — "easy tickets from the team backlog" (verified 2026-12-30: 68 open, 4 closed the same day)
+1. Pull the queue: `assignee = devops-observability-containers-support AND resolution = Unresolved AND statusCategory != Done`, saved to a file. Filter by the user's scope first (memory `grafana-observascope-tickets-go-to-vasil`) and read `team-backlog-triage-*` notes, so nothing is scanned or offered twice.
+2. Signals that a ticket is reply-only: `reporter.active == false`; last comment is ours and unanswered for weeks; a newer ticket already delivers it; the system it names is decommissioned; the thing it asks for already exists.
+3. Prove the signal live (cluster, cert, URL, AWS) before offering it. Read ALL comments: an earlier one often holds the real question (COEXT-102596: URL did not match the customer).
+4. Offer one ticket at a time with a paste-ready draft and the exact status clicks from `GET /transitions`. The user posts; GET the ticket afterwards. "Posted" is not "resolved" (COEXT-92427 sat in clarification after the comment).
+5. From "In Clarification" there is no Resolve button: move back to Open first ("Clarify to Open" on COEXT-92427), then Resolve.
+6. Cause not proven? The draft says what was seen, "my guess, not confirmed", and asks the owner to check. No instruction to delete anything.
+
 ## Gotchas
 - **User lookup by a first name fails (verified 2026-11-19):** `GET /rest/api/2/user/search?username=valdi` returned an empty list for a known CAA contact, while the full surname form may match. Before drafting a reply to someone, get their exact Jira username (ask, or check the ticket's watchers/comments and copy the `name` field from a comment `author`). Don't guess from a display name.
 - **Harness R12 false positive: `curl -G --data-urlencode` on a Jira GET is DENIED** (2026-09-28). The guard reads `--data*` as a write. Pre-encode the JQL instead: `Q=$(python3 -c "import urllib.parse;print(urllib.parse.quote('<jql>'))")`, then `curl ... "$BASE/search?jql=${Q}&fields=summary,status"`.

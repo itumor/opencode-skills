@@ -1,0 +1,40 @@
+<!doctype html><meta charset=utf-8><title>Shark</title>
+<style>
+@font-face{font-family:Inter;src:url(font/inter_Inter-Regular.woff2);font-weight:400}
+@font-face{font-family:Inter;src:url(font/inter_Inter-Medium.woff2);font-weight:500}
+@font-face{font-family:Inter;src:url(font/inter_Inter-SemiBold.woff2);font-weight:600}
+@font-face{font-family:Inter;src:url(font/inter_Inter-Bold.woff2);font-weight:700}
+@font-face{font-family:Inter;src:url(font/inter_Inter-ExtraBold.woff2);font-weight:800}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#050A16;font-family:Inter;color:#F4F8FF;font-feature-settings:"tnum","cv11"}
+#bg,#stage,#vig{position:absolute;inset:0}
+#world{position:absolute;left:960px;top:540px;width:0;height:0;transform-style:preserve-3d}
+.n{position:absolute;left:0;top:0;white-space:nowrap}
+.win{border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 0 0 1.5px rgba(150,190,255,.35),0 50px 110px rgba(0,0,0,.62),0 0 130px rgba(47,123,255,.20)}
+.win .in{position:absolute;left:0;top:0;width:100%}
+.win .in img{display:block;width:100%}
+.win .sheen{position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.38) 50%,transparent 60%);background-size:300% 100%}
+.hl{position:absolute;border:4px solid #2F7BFF;border-radius:14px;box-shadow:0 0 30px rgba(47,123,255,.45)}
+.mark{position:absolute;background:rgba(47,123,255,.20);border-radius:6px;transform-origin:0 50%}
+.big{font-weight:800;letter-spacing:-.045em;line-height:1}
+.t{font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.s{font-weight:500;color:#A9B8D6;letter-spacing:-.01em}
+.teal{color:#3FD6C4}.blue{color:#5B9BFF}
+.pill{font-weight:600;padding:14px 28px;border-radius:99px;background:rgba(10,20,44,.88);box-shadow:0 0 0 1.5px rgba(120,165,255,.4),0 18px 44px rgba(0,0,0,.45)}
+#cap{position:absolute;left:0;right:0;bottom:46px;text-align:center}
+#cap span{display:inline-block;font-weight:600;font-size:42px;letter-spacing:-.015em;padding:12px 28px 14px;border-radius:18px;background:rgba(4,9,22,.72)}
+#vig{background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(2,5,12,.62) 100%)}
+#fade{position:absolute;inset:0;background:#050A16}
+#thumb{position:absolute;inset:0;display:none}
+</style>
+<svg width=0 height=0 style="position:absolute"><defs>
+<filter id=mb x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur id=mbg stdDeviation="0 0"/></filter>
+<linearGradient id=fa x1=0 y1=0 x2=1 y2=1><stop offset=0 stop-color="#8CC0FF"/><stop offset=.5 stop-color="#2F7BFF"/><stop offset=1 stop-color="#1442B8"/></linearGradient>
+<linearGradient id=fb x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#8FF0E2"/><stop offset=1 stop-color="#1FA598"/></linearGradient>
+<linearGradient id=ln x1=0 y1=0 x2=1 y2=0><stop offset=0 stop-color="#2F7BFF"/><stop offset=1 stop-color="#3FD6C4"/></linearGradient>
+<linearGradient id=ar x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="#2F7BFF" stop-opacity=".42"/><stop offset=1 stop-color="#2F7BFF" stop-opacity="0"/></linearGradient>
+</defs></svg>
+<canvas id=bg width=1920 height=1080></canvas>
+<div id=vig></div><div id=stage><div id=world></div></div>
+<div id=cap><span></span></div><div id=fade></div><div id=thumb></div>
+<script src=data.js></script><script src=scene.js></script>
